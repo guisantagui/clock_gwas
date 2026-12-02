@@ -21,7 +21,10 @@
 #          e.g. KEN-1066 -> UKY-1066. QC: PassQC == "N".                       #
 #                                                                              #
 # Outputs (controlled-access IDs: data/ is git-ignored, never commit):        #
-#   <outdir>/sample_map.tsv   one row per VCF sample                          #
+#   <outdir>/sample_map.tsv   one row per VCF sample; exclude = TRUE marks   #
+#       samples to drop (provider QC failure: swaps, discordance, sex       #
+#       mismatch, identical samples; or not found in the metadata), with    #
+#       exclude_reason                                                      #
 #   <outdir>/genotyped_individuals.txt  clock individualIDs with >= 1 VCF     #
 #       sample that passes provider QC -> --genotyped in the clock scripts    #
 #   <outdir>/keep_<cohort>.txt  VCF sample names that pass QC and belong to   #
@@ -82,8 +85,8 @@ if (any(duplicated(st$specimenID))) stop("AMP-AD: a VCF specimenID is listed in 
 bio <- first_per_specimen(bio, "AMP-AD")
 m <- bio[match(v, bio$specimenID), ]
 maps$ampad <- data.frame(cohort = "ampad", vcf_id = v, individualID = m$individualID, study = m$study,
-                         tissue = empty_to_na(m$tissue), qc_fail = is_true(m$exclude),
-                         qc_reason = ifelse(is_true(m$exclude), m$excludeReason, NA))
+                         tissue = empty_to_na(m$tissue), exclude = is_true(m$exclude),
+                         exclude_reason = ifelse(is_true(m$exclude), m$excludeReason, NA))
 message(sprintf("ampad  : %d VCF samples | mapped %d | listed under assay snpArray %d",
                 length(v), sum(!is.na(m$individualID)), sum(m$assay %in% "snpArray")))
 
@@ -94,7 +97,7 @@ if (any(spec == v)) stop("LBP: ", sum(spec == v), " sample names do not end in 5
 lb <- first_per_specimen(rd(file.path(a$meta, "LBP", "LBP_biospecimen_metadata.csv")), "LBP")
 m <- lb[match(spec, lb$specimenID), ]
 maps$lbp <- data.frame(cohort = "lbp", vcf_id = v, individualID = m$individualID, study = "LBP",
-                       tissue = empty_to_na(m$tissue), qc_fail = FALSE, qc_reason = NA)
+                       tissue = empty_to_na(m$tissue), exclude = FALSE, exclude_reason = NA)
 message(sprintf("lbp    : %d VCF samples | mapped %d | assay wholeGenomeSeq %d",
                 length(v), sum(!is.na(m$individualID)), sum(m$assay %in% "wholeGenomeSeq")))
 
@@ -102,7 +105,7 @@ message(sprintf("lbp    : %d VCF samples | mapped %d | assay wholeGenomeSeq %d",
 v <- read_samples("gtex")
 donor <- sub("^(GTEX-[^-]+).*$", "\\1", v)
 maps$gtex <- data.frame(cohort = "gtex", vcf_id = v, individualID = donor, study = "GTEx",
-                        tissue = NA, qc_fail = FALSE, qc_reason = NA)
+                        tissue = NA, exclude = FALSE, exclude_reason = NA)
 message(sprintf("gtex   : %d VCF samples | %d donors", length(v), length(unique(donor))))
 
 # NABEC ------------------------------------------------------------------------
@@ -117,8 +120,8 @@ ni <- data.frame(SubjectID = trimws(ni[[1]]), IID = trimws(ni[[2]]), IsDup = tri
 if (any(duplicated(ni$IID))) stop("NABEC: duplicated IIDs in sample-info")
 m <- ni[match(v, ni$IID), ]
 maps$nabec <- data.frame(cohort = "nabec", vcf_id = v, individualID = m$SubjectID, study = "NABEC",
-                         tissue = NA, qc_fail = m$PassQC %in% "N",
-                         qc_reason = ifelse(m$PassQC %in% "N", "PassQC = N (dbGaP sample-info)", NA))
+                         tissue = NA, exclude = m$PassQC %in% "N",
+                         exclude_reason = ifelse(m$PassQC %in% "N", "PassQC = N (dbGaP sample-info)", NA))
 message(sprintf("nabec  : %d VCF samples | mapped %d | IID != SubjectID %d | PassQC N %d | IsDup Y %d",
                 length(v), sum(!is.na(m$SubjectID)), sum(m$SubjectID != m$IID, na.rm = TRUE),
                 sum(m$PassQC %in% "N"), sum(m$IsDup %in% "Y")))
@@ -126,7 +129,10 @@ message(sprintf("nabec  : %d VCF samples | mapped %d | IID != SubjectID %d | Pas
 # Combine and annotate ---------------------------------------------------------
 sm <- do.call(rbind, maps)
 rownames(sm) <- NULL
-ind <- read.csv(a$ind, row.names = 1, stringsAsFactors = FALSE)
+# exclude = TRUE: drop this VCF sample (provider QC failure, or no individual to map it to).
+sm$exclude_reason[is.na(sm$individualID)] <- "VCF sample not found in the metadata"
+sm$exclude[is.na(sm$individualID)] <- TRUE
+ind <-read.csv(a$ind, row.names = 1, stringsAsFactors = FALSE)
 gap_ids <- character(0)
 if (file.exists(a$gaps)) {
         gaps <- read.csv(a$gaps, stringsAsFactors = FALSE)
@@ -140,7 +146,7 @@ sm$substudy <- ind$substudy[im]
 sm$sex <- ind$sex[im]
 sm$has_gap <- sm$individualID %in% gap_ids
 # Number of QC-passing samples of the same individual (across all callsets)
-ok <- !is.na(sm$individualID) & !sm$qc_fail
+ok <- !is.na(sm$individualID) & !sm$exclude
 n_ok <- table(sm$individualID[ok])
 sm$n_qc_samples_individual <- NA_integer_
 sm$n_qc_samples_individual[ok] <- as.integer(n_ok[sm$individualID[ok]])
@@ -156,12 +162,12 @@ for (co in unique(sm$cohort)) {
 
 # Report (aggregate counts only) -----------------------------------------------
 status <- ifelse(is.na(sm$individualID), "unmapped",
-                 ifelse(sm$qc_fail, "provider QC fail",
+                 ifelse(sm$exclude, "excluded (provider QC)",
                         ifelse(sm$in_clock_metadata, "clock individual", "WGS only")))
 cat("\n## VCF samples per cohort\n")
 print(table(cohort = sm$cohort, status))
-cat("\n## Provider QC failures\n")
-if (any(sm$qc_fail)) print(table(sm$qc_reason[sm$qc_fail], cohort = sm$cohort[sm$qc_fail])) else cat("none\n")
+cat("\n## Excluded samples (exclude = TRUE in sample_map.tsv)\n")
+if (any(sm$exclude)) print(table(sm$exclude_reason[sm$exclude], cohort = sm$cohort[sm$exclude])) else cat("none\n")
 cat("\n## Individuals with more than one QC-passing sample (pick one after KING)\n")
 d <- sm[sm$duplicate & !duplicated(sm$individualID), ]
 if (nrow(d)) print(table(cohort = d$cohort, in_clock = d$in_clock_metadata)) else cat("none\n")

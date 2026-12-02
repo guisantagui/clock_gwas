@@ -15,6 +15,13 @@ GTEX_VCF_IN_TAR=./phg001796.v1.GTEx_v9_WGS_953.genotype-calls-vcf.c1/GTEx_Analys
 NABEC_TAR=$G/NABEC/genomics/phg001711.v1.NABEC_WGS.genotype-calls-vcf.WGS_markerset_grc38.c1.GRU.tar.gz
 NABEC_DIR_IN_TAR=dbGaP_phs2636_NABEC_WGS_cohort_genotype_per_chromosome_VCF
 
+# LBP: re-call the Sarek CRAMs (markduplicates, no BQSR) in GVCF mode, then joint-genotype.
+LBP_CRAM_DIR=$G/AMP_AD/LBP/alignments/preprocessing/markduplicates   # <sample>/<sample>.md.cram(.crai)
+LBP_CALLING_BED=$G/AMP_AD/LBP/alignments/reference/intervals/wgs_calling_regions_noseconds.hg38.bed.gz
+LBP_DIR=$OUT/lbp
+LBP_GVCF_DIR=$LBP_DIR/gvcf          # <sample>/<sample>.<chunk>.g.vcf.gz (+ .tbi, .done)
+LBP_INTERVALS=$LBP_DIR/intervals    # chunk_NN.bed (HaplotypeCaller), blocks/block_NNN.bed (joint genotyping)
+
 # Chromosomes analysed (SLURM array index 1..23 -> chr1..chr22, chrX)
 CHROMS=($(seq 1 22) X)
 

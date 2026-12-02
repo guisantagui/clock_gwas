@@ -1,6 +1,7 @@
 tmux attach -t atlas_transfer 2>/dev/null || tmux new -s atlas_transfer
 
 project="LCSB_CBG"
+project="LCSB_GWASClock"
 
 smb-storage mount guillem.santamaria --project "$project"
 
