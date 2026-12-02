@@ -1,7 +1,7 @@
 #!/bin/bash
 
 wd=$(pwd)
-script_dir=$HOME/projects/clock_wwas_scripts/genotypes
+script_dir=$HOME/projects/clock_gwas/scripts/genotypes
 if [ "$wd" == "$script_dir" ]; then
     cd ../..
 fi
@@ -15,6 +15,4 @@ tar -xzOf ${G}/NABEC/genomics/phg001711.v1.NABEC_WGS.sample-info.MULTI.tar.gz sa
 tar -xzOf ${G}/NABEC/genomics/phg001711.v1.NABEC_WGS.sample-info.MULTI.tar.gz sample/sample-info.csv | grep -v "^#" | grep -E "KEN-10(66|69)"
 cut -d- -f1 $OUT/nabec/samples.txt | sort | uniq -c
 
-mkdir -p $OUT/vcf_samples
-bcftools query -l $OUT/ampad/ampad_chr22.bcf > $OUT/vcf_samples/ampad.txt
-cp $OUT/nabec/samples.txt $OUT/vcf_samples/nabec.txt
+# The vcf_samples/*.txt lists are written by 04_get_vcf_samples.sh.

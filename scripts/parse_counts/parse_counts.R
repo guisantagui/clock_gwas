@@ -4,16 +4,16 @@ library(dplyr)
 # file that corresponds to it row by row.                                      #
 ################################################################################
 
-ind_mdat_file <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/metadata_parsed/individual_metadata_combined.csv"
-samp_mdat_file <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/metadata_parsed/specimen_metadata_combined.csv"
+ind_mdat_file <- "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/individual_metadata_combined.csv"
+samp_mdat_file <- "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/specimen_metadata_combined.csv"
 
-gtex_counts_dir <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/GTEx"
-rnaseq_harm_counts_dir <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/RNASeq_Harm"
-lbp_counts_dir <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/LBP"
+gtex_counts_dir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/GTEx"
+rnaseq_harm_counts_dir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/RNASeq_Harm"
+lbp_counts_dir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/LBP"
 
-metDat1_f <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/GTEx/phs000424.v11.pht002743.v10.p2.c1.GTEx_Sample_Attributes.GRU.txt.gz"
+metDat1_f <- "/home/users/gsantamaria/projects/clock_gwas/data/metadata/GTEx/phs000424.v11.pht002743.v10.p2.c1.GTEx_Sample_Attributes.GRU.txt.gz"
 
-outDir <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/counts_parsed/"
+outDir <- "/home/users/gsantamaria/projects/clock_gwas/results/counts_parsed/"
 
 plotUtils::create_dir_if_not(outDir)
 
@@ -225,7 +225,7 @@ rosmap_counts <- cbind.data.frame(
         rnaseqHarm_counts$ROSMAP.3
 )
 
-rosmap_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_ROSMAP_combined_metadata.csv")
+rosmap_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_ROSMAP_combined_metadata.csv")
 rosmap_mdat[!make.names(rosmap_mdat$specimenID) %in% colnames(rosmap_counts), ]
 
 rosmap_mdat[rosmap_mdat$individualID == "R9938478", ]
@@ -259,9 +259,9 @@ msbb_in_counts_not_in_mdat <- colnames(rnaseqHarm_counts$MSBB)[
 # 23 of these 24 specimens that are not in the metadata are samples with individualID
 # == "". We removed them from metadata, so do the same with counts
 
-MSBB_biosp_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/MSBB/MSBB_biospecimen_metadata.csv")
+MSBB_biosp_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/MSBB/MSBB_biospecimen_metadata.csv")
 
-MSBB_comb_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_MSBB_combined_metadata.csv")
+MSBB_comb_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_MSBB_combined_metadata.csv")
 
 MSBB_comb_mdat[match(msbb_in_counts_not_in_mdat, MSBB_comb_mdat$specimenID), ]
 
@@ -288,7 +288,7 @@ samp_mdat$specimenID[samp_mdat$substudy == "Mayo"][!make.names(samp_mdat$specime
 
 mayo_not_in_counts <- samp_mdat$specimenID[samp_mdat$substudy == "Mayo"][!make.names(samp_mdat$specimenID[samp_mdat$substudy == "Mayo"]) %in% colnames(rnaseqHarm_counts$Mayo)]
 
-mayo_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_Mayo_combined_metadata.csv")
+mayo_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_Mayo_combined_metadata.csv")
 
 mayo_mdat[match(mayo_not_in_counts, mayo_mdat$specimenID), ]
 
@@ -298,7 +298,7 @@ samp_mdat[match(mayo_not_in_counts, samp_mdat$specimenID), ]$specimenID
 
 
 # Load counts files from  syn51401682
-mayo_ctrls <- read.table("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/Mayo/MayoRNAseq_RNAseq_PSPPACtrl_geneCounts.tsv.gz", sep = "\t", header = TRUE)
+mayo_ctrls <- read.table("/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/Mayo/MayoRNAseq_RNAseq_PSPPACtrl_geneCounts.tsv.gz", sep = "\t", header = TRUE)
 
 make.names(mayo_not_in_counts) %in% colnames(mayo_ctrls)
 
@@ -311,23 +311,24 @@ intersect(make.names(colnames(mayo_ctrls)), make.names(colnames(rnaseqHarm_count
 grep("18202", colnames(rnaseqHarm_counts$Mayo))
 
 # Check Mayo data from https://www.synapse.org/Synapse:syn20818650
+# TCX-> temporal cortex
 ################################################################################
 
 # Check syn8466815 from https://adknowledgeportal.synapse.org/Explore/Studies/DetailsPage/StudyData?Study=syn9702085
 
-mayo_tcx <- read.table("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/RNASeq_Harm/MAYO_CBE_TCX_Counts.tsv", sep = "\t", header = TRUE)
+mayo_tcx <- read.table("/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/RNASeq_Harm/MAYO_CBE_TCX_Counts.tsv", sep = "\t", header = TRUE)
 
 make.names(mayo_not_in_counts) %in% colnames(mayo_tcx)
 
 # No overlap
 
-mayo_sampswap <- read.table("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/RNASeq_Harm/Mayo_sampleSwapSeqAtMSBB_gene_all_counts_matrix_clean.txt", sep = "\t", header = TRUE)
+mayo_sampswap <- read.table("/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/RNASeq_Harm/Mayo_sampleSwapSeqAtMSBB_gene_all_counts_matrix_clean.txt", sep = "\t", header = TRUE)
 
 make.names(mayo_not_in_counts) %in% mayo_sampswap
 
 
 # Now check syn51401791
-mayo_tcx_all <- read.table("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/Mayo/MayoRNAseq_RNAseq_TCX_geneCounts-278.tsv.gz", se= "\t", header = TRUE)
+mayo_tcx_all <- read.table("/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/Mayo/MayoRNAseq_RNAseq_TCX_geneCounts-278.tsv.gz", se= "\t", header = TRUE)
 
 dim(mayo_tcx_all)
 
@@ -335,19 +336,21 @@ dim(mayo_tcx)
 
 
 length(intersect(colnames(mayo_tcx_all), colnames(rnaseqHarm_counts$Mayo)))/ncol(rnaseqHarm_counts$Mayo)
+length(intersect(colnames(mayo_tcx_all), colnames(rnaseqHarm_counts$Mayo)))/ncol(mayo_tcx_all)
+
 
 # Compare harmonized metadata and original metadatas to see how many individuals
 # the harmonized one is discarding.
-mayo_indiv_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/MayoRNAseq_individual_metadata.csv")
+mayo_indiv_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/MayoRNAseq_individual_metadata.csv")
 
 unique_tcx_inds <- unique(gsub("\\_.*", "", colnames(mayo_tcx)[6:ncol(mayo_tcx)]))
 
 mayo_indiv_mdat[match(unique_tcx_inds, make.names(mayo_indiv_mdat$individualID)), ]
 
-mayo_comb_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_Mayo_combined_metadata.csv")
+mayo_comb_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_Mayo_combined_metadata.csv")
 
 # 265 individuals in mayo with rnaseq data
-mayo_biosp_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/MayoRNAseq_biospecimen_metadata.csv")
+mayo_biosp_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/MayoRNAseq_biospecimen_metadata.csv")
 
 mayo_inds_in_biosp <- intersect(
         mayo_indiv_mdat$individualID, mayo_biosp_mdat$individualID
@@ -362,16 +365,16 @@ sum(!unique(mayo_biosp_mdat_filt$individualID) %in% mayo_comb_mdat$individualID)
 # Considerable overlap (50%)
 
 # 62 individuals from MSBB individual metadata not in the harmonization study
-msbb_indiv_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/MSBB/MSBB_individual_metadata.csv")
+msbb_indiv_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/MSBB/MSBB_individual_metadata.csv")
 sum(!msbb_indiv_mdat$individualID %in% MSBB_comb_mdat$individualID)
 
-rosmap_clin_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/ROSMAP/ROSMAP_clinical.csv")
+rosmap_clin_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/ROSMAP/ROSMAP_clinical.csv")
 
-rosmap_comb_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_ROSMAP_combined_metadata.csv")
+rosmap_comb_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_ROSMAP_combined_metadata.csv")
 sum(!rosmap_clin_mdat$individualID %in% rosmap_comb_mdat$individualID)
 sum(!rosmap_comb_mdat$individualID %in% rosmap_clin_mdat$individualID)
 
-rosmap_biosp <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/ROSMAP/ROSMAP_biospecimen_metadata.csv")
+rosmap_biosp <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/ROSMAP/ROSMAP_biospecimen_metadata.csv")
 
 
 rosmap_inds_in_biosp <- intersect(rosmap_clin_mdat$individualID, rosmap_biosp$individualID)
@@ -447,7 +450,7 @@ all(make.names(samp_mdat$specimenID[samp_mdat$substudy == "GTEx"]) %in% colnames
 # brainSeq
 ################################################################################
 
-brainSeqDir <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/counts/brainSeq"
+brainSeqDir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/brainSeq"
 bspI_counts_f <- file.path(brainSeqDir, "brainseq_pI_counts.csv")
 bspII_counts_f <- file.path(brainSeqDir, "brainseq_pII_counts.csv")
 bspI_mdat_f <- file.path(brainSeqDir, "brainseq_pI_metadata.csv")
@@ -467,8 +470,8 @@ colnames(bs_counts) == bs_mdat$specimenID
 # TBI
 ################################################################################
 
-tbi_counts_f <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/counts_parsed/tbi_counts.csv"
-tbi_mdat_f <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/metadata_parsed/tbi_mdat.csv"
+tbi_counts_f <- "/home/users/gsantamaria/projects/clock_gwas/results/counts_parsed/tbi_counts.csv"
+tbi_mdat_f <- "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/tbi_mdat.csv"
 
 tbi_counts <- read.csv(tbi_counts_f, row.names = 1)
 tbi_mdat <- read.csv(tbi_mdat_f, row.names = 1)
@@ -481,8 +484,8 @@ all(colnames(tbi_counts) == tbi_mdat$specimenID)
 # NABEC
 ################################################################################
 
-nabec_counts <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/counts_parsed/nabec_counts_parsed.csv", row.names = 1)
-nabec_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/metadata_parsed/nabec_metdat_parsed.csv", row.names = 1)
+nabec_counts <- read.csv("/home/users/gsantamaria/projects/clock_gwas/results/counts_parsed/nabec_counts_parsed.csv", row.names = 1)
+nabec_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/nabec_metdat_parsed.csv", row.names = 1)
 
 dim(nabec_counts)
 dim(nabec_mdat)
@@ -570,13 +573,13 @@ if (!file.exists(geneInfo_rnaseqHarm_f)){
         )
 }
 
-clock_coefs <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/brain_clock/results/models/secnd_round/mod_alpha1_coefs.csv")
+#clock_coefs <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/brain_clock/results/models/secnd_round/mod_alpha1_coefs.csv")
 
-all(clock_coefs$ensembl_gene_id %in% geneInfo_GTEx$ensembl_gene_id)
+#all(clock_coefs$ensembl_gene_id %in% geneInfo_GTEx$ensembl_gene_id)
 
-all(clock_coefs$ensembl_gene_id %in% geneInfo_LBP$ensembl_gene_id)
+#all(clock_coefs$ensembl_gene_id %in% geneInfo_LBP$ensembl_gene_id)
 
-all(clock_coefs$ensembl_gene_id %in% geneInfo_rnaSeqHarm$ensembl_gene_id)
+#all(clock_coefs$ensembl_gene_id %in% geneInfo_rnaSeqHarm$ensembl_gene_id)
 
 head(geneInfo_GTEx)
 
@@ -632,7 +635,7 @@ commGenes <- rownames(rnaseqHarm_counts_matrix) %>%
         intersect(rownames(tbi_counts)) %>%
         intersect(rownames(nabec_counts))
 
-all(clock_coefs$ensembl_gene_id %in% commGenes)
+#all(clock_coefs$ensembl_gene_id %in% commGenes)
 
 counts_merged <- cbind(
         gtex_counts[commGenes, ],
@@ -708,7 +711,7 @@ sum(unique(samp_mdat_rnaseq$individualID) %in% ind_mdat$individualID[ind_mdat$ha
 
 # Check where the individuals not in the sample metadata, and therefore not
 # in the expression data, are coming from:
-mayo_comb_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_Mayo_combined_metadata.csv")
+mayo_comb_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/RNAseq_Harmonization/RNAseq_Harmonization_Mayo_combined_metadata.csv")
 
 inds_not_in_counts_mayo <- inds_not_in_counts$individualID[inds_not_in_counts$substudy == "Mayo"]
 
@@ -718,7 +721,7 @@ mayo_comb_mdat[mayo_comb_mdat$individualID %in% inds_not_in_counts_mayo, ]
 
 inds_not_in_counts_lbp <- inds_not_in_counts$individualID[inds_not_in_counts$substudy == "LBP"]
 
-lbp_bsp_mdat <- read.csv("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/AMP_AD/LBP/LBP_biospecimen_metadata.csv")
+lbp_bsp_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/data/metadata/AMP_AD/LBP/LBP_biospecimen_metadata.csv")
 
 table(lbp_bsp_mdat[lbp_bsp_mdat$individualID %in% inds_not_in_counts_lbp, ]$assay)
 # For LBP they are individuals that only have snRNAseq and/or WGS
@@ -726,7 +729,7 @@ table(lbp_bsp_mdat[lbp_bsp_mdat$individualID %in% inds_not_in_counts_lbp, ]$assa
 inds_not_in_counts_gtex <- inds_not_in_counts$individualID[inds_not_in_counts$substudy == "GTEx"]
 
 gtex_samp_mdat <- read.delim(
-        "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/data/metadata/GTEx/phs000424.v11.pht002743.v10.p2.c1.GTEx_Sample_Attributes.GRU.txt.gz",
+        "/home/users/gsantamaria/projects/clock_gwas/data/metadata/GTEx/phs000424.v11.pht002743.v10.p2.c1.GTEx_Sample_Attributes.GRU.txt.gz",
         sep = '\t',
         comment.char = "#"
 )
@@ -807,7 +810,7 @@ write.csv(samp_mdat_rnaseq, file = file.path(outDir, "sample_metadata_merged.csv
 
 # Add BS, NABEC and TBI individual metadata
 nabec_ind_mdat <- read.csv(
-        "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/metadata_parsed/nabec_individual_metdat_parsed.csv",
+        "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/nabec_individual_metdat_parsed.csv",
         row.names = 1
 )
 
@@ -815,7 +818,7 @@ colnames(ind_mdat_filt)[!colnames(ind_mdat_filt) %in% colnames(nabec_ind_mdat)]
 
 
 bs_ind_mdat <- read.csv(
-        "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/results/metadata_parsed/brainSeq_individual_metdat_parsed.csv",
+        "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/brainSeq_individual_metdat_parsed.csv",
         row.names = 1
 )
 
