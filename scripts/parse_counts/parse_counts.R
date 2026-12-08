@@ -432,7 +432,7 @@ table(samp_mdat$substudy)
 
 
 
-sum(unique(samp_mdat$individualID) %in% ind_mdat$individualID[ind_mdat$has_RNAseq & ind_mdat$has_WGS & !ind_mdat$used_in_clock_training])
+sum(unique(samp_mdat$individualID) %in% ind_mdat$individualID[ind_mdat$has_RNAseq & ind_mdat$has_WGS])
 
 
 gtex_geneInfo
@@ -658,6 +658,8 @@ head(samp_mdat_rnaseq)
 # Add the rest of the metadata columns
 bs_mdat$cohort <- bs_mdat$substudy
 bs_mdat$diagnosis <- "control"
+bs_mdat$age_sampling <- bs_mdat$ageDeath
+bs_mdat$is_postmortem <- TRUE
 bs_mdat <- cbind.data.frame(
         bs_mdat,
         data.frame(
@@ -672,7 +674,8 @@ bs_mdat <- cbind.data.frame(
 tbi_mdat$cohort <- tbi_mdat$TBI
 
 tbi_mdat$diagnosis <- ifelse(tbi_mdat$diagn_4BrainClck == "Control", "control", "traumatic brain injury")
-
+tbi_mdat$age_sampling <- tbi_mdat$ageDeath
+tbi_mdat$is_postmortem <- TRUE
 
 colnames(samp_mdat_rnaseq)[!colnames(samp_mdat_rnaseq) %in% colnames(tbi_mdat)]
 
@@ -691,6 +694,9 @@ colnames(samp_mdat_rnaseq)[!colnames(samp_mdat_rnaseq) %in% colnames(tbi_mdat)]
 
 colnames(samp_mdat_rnaseq)[!colnames(samp_mdat_rnaseq) %in% colnames(nabec_mdat)]
 
+nabec_mdat$is_postmortem <- TRUE
+nabec_mdat$age_sampling <- nabec_mdat$ageDeath
+
 samp_mdat_rnaseq <- rbind.data.frame(
         samp_mdat_rnaseq,
         bs_mdat[, colnames(samp_mdat_rnaseq)],
@@ -707,7 +713,7 @@ table(ind_mdat[!ind_mdat$individualID %in% samp_mdat_rnaseq$individualID, ]$subs
 
 inds_not_in_counts <- ind_mdat[!ind_mdat$individualID %in% samp_mdat_rnaseq$individualID, ]
 
-sum(unique(samp_mdat_rnaseq$individualID) %in% ind_mdat$individualID[ind_mdat$has_RNAseq & ind_mdat$has_WGS & !ind_mdat$used_in_clock_training])
+sum(unique(samp_mdat_rnaseq$individualID) %in% ind_mdat$individualID[ind_mdat$has_RNAseq & ind_mdat$has_WGS])
 
 # Check where the individuals not in the sample metadata, and therefore not
 # in the expression data, are coming from:

@@ -22,12 +22,13 @@ script_dir <- function() {
 # Ages
 ################################################################################
 
-# Parses the character ageDeath column. Numeric strings are kept as numbers.
-# Top-coded labels ("90+", "89+") are flagged and their numeric value is set to
-# NA; the lower bound is kept in age_floor. Empty strings / NA are missing.
+# Parses a character age column (age_sampling, or ageDeath in older metadata).
+# Numeric strings are kept as numbers. Top-coded labels ("90+", "89+") are
+# flagged and their numeric value is set to NA; the lower bound is kept in
+# age_floor. Empty strings, "na" and NA are missing.
 parse_age <- function(x) {
         x <- trimws(as.character(x))
-        x[x == ""] <- NA
+        x[x == "" | tolower(x) == "na"] <- NA
         topcoded <- !is.na(x) & grepl("^[0-9.]+\\+$", x)
         num <- suppressWarnings(as.numeric(x))
         num[topcoded] <- NA
@@ -35,7 +36,7 @@ parse_age <- function(x) {
         floor_[topcoded] <- as.numeric(sub("\\+$", "", x[topcoded]))
         unknown <- !is.na(x) & !topcoded & is.na(num)
         if (any(unknown)) {
-                stop("Unrecognised ageDeath values: ",
+                stop("Unrecognised age values: ",
                      paste(unique(x[unknown]), collapse = ", "))
         }
         data.frame(age = num, age_topcoded = topcoded, age_floor = floor_,
@@ -60,7 +61,15 @@ load_metadata <- function(samp_f, ind_f, region_map_f, genotyped_f = NA) {
         }
         s$sample_id <- make.names(s$specimenID)
         if (any(duplicated(s$sample_id))) stop("Duplicated sample IDs after make.names()")
-        s <- cbind(s, parse_age(s$ageDeath))
+        # Age at sampling: equals ageDeath for post-mortem tissue, and is the only
+        # age of the living LBP donors (deep brain stimulation biopsies).
+        if ("age_sampling" %in% names(s)) {
+                s <- cbind(s, parse_age(s$age_sampling))
+        } else {
+                message("No age_sampling column in ", basename(samp_f), ": using ageDeath")
+                s <- cbind(s, parse_age(s$ageDeath))
+        }
+        if (!"is_postmortem" %in% names(s)) s$is_postmortem <- NA
 
         rmap <- read.csv(region_map_f, stringsAsFactors = FALSE)
         s$region <- rmap$region[match(s$tissue, rmap$tissue)]

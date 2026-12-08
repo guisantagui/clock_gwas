@@ -158,7 +158,7 @@ d$gap_regional_dev <- ifelse(d$individualID %in% names(n_reg)[n_reg >= 2],
                              d$gap_resid - d$gap_ind_mean, NA)
 
 keep_cols <- c("sample_id", "specimenID", "individualID", "substudy", "substudy_batch",
-               "tissue", "region", "sex", "race", "diagn_4BrainClck", "diagnosis",
+               "tissue", "region", "is_postmortem", "sex", "race", "diagn_4BrainClck", "diagnosis",
                "has_genomics", "role", "RIN", "pmi", "age_label", "age", "age_topcoded",
                "age_used", "age_below_train_range", "predicted_age", "predicted_age_sd",
                "n_predictions", "gap_raw", "gap_resid", "gap_resid_ageonly",
@@ -169,6 +169,7 @@ write.csv(d, file.path(a$outdir, "sample_gaps.csv"), row.names = FALSE)
 ind <- as.data.frame(data.table::as.data.table(d)[, .(
         substudy = substudy[1], diagn = diagn_4BrainClck[1], has_genomics = has_genomics[1],
         sex = sex[1], age_label = age_label[1], age_topcoded = age_topcoded[1],
+        is_postmortem = paste(sort(unique(is_postmortem)), collapse = ";"),
         n_samples = sum(!is.na(gap_resid)), n_regions = data.table::uniqueN(region[!is.na(gap_resid)]),
         regions = paste(sort(unique(region)), collapse = ";"),
         gap_mean = mean(gap_resid, na.rm = TRUE),

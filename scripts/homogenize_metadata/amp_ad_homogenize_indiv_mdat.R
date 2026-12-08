@@ -4,8 +4,8 @@
 # generate a unified individual metadata file that we can use to assess what   # 
 # individuals have both RNAseq and genomics data                               #
 ################################################################################
-
-setwd("/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas")
+library(dplyr)
+setwd("/home/users/gsantamaria/projects/clock_gwas")
 outDir <- "./results/metadata_parsed/"
 
 if (!dir.exists(outDir)){
@@ -34,6 +34,11 @@ LBP_WGS$individualID <- LBPSpc$individualID[
         match(LBP_WGS$specimenID, LBPSpc$specimenID)
 ]
 
+LBPSpc_uniq <- unique(LBPSpc[, c("individualID", "samplingAge", "isPostMortem")])
+
+LBPInd$age_sampling <- LBPSpc$samplingAge[match(LBPInd$individualID, LBPSpc$individualID)]
+LBPInd$is_postmortem <- LBPSpc$isPostMortem[match(LBPInd$individualID, LBPSpc$individualID)]
+
 LBPInd$has_RNAseq <- LBPInd$individualID %in% LBPSpc$individualID[LBPSpc$assay == "rnaSeq"]
 LBPInd$has_WGS <- LBPInd$individualID %in% LBP_WGS$individualID
 LBPInd$has_snpArray <- LBPInd$individualID %in% LBPSpc$individualID[LBPSpc$assay == "snpArray"]
@@ -59,9 +64,13 @@ WGSHarm <- "./data/metadata/AMP_AD/WGS_Harmonization/"
 # Mayo Cohort
 ################################################################################
 
-MayoHarmInd <- read.csv(paste(RNAseqHarm,
-                              "/RNAseq_Harmonization_Mayo_combined_metadata.csv",
-                              sep = "/"))
+MayoHarmInd <- read.csv(
+        paste(
+                RNAseqHarm,
+                "/RNAseq_Harmonization_Mayo_combined_metadata.csv",
+                sep = "/"
+        )
+)
 
 # In the RNAseq Harmonization Mayo dataset there are several samples that
 # don't have Braak score or Thal score, while in the original Mayo metadata
@@ -120,6 +129,9 @@ isCtrlMayo[is.na(isCtrlMayo)] <- F
 
 MayoHarmInd$diagn_4BrainClck <- c("Rest", "Control")[as.numeric(isCtrlMayo) + 1]
 
+MayoHarmInd$age_sampling <- MayoHarmInd$ageDeath
+MayoHarmInd$is_postmortem <- TRUE
+
 # RNAseq harmonization and WGS harmonization have been run through the same
 # pipelines, so let's focus on what's in there
 
@@ -127,7 +139,7 @@ MayoHarmInd$diagn_4BrainClck <- c("Rest", "Control")[as.numeric(isCtrlMayo) + 1]
 MayoHarm_wgs_assay <- read.csv(file.path(WGSHarm, "MayoRNAseq_assay_wholeGenomeSeq_metadata.csv"))
 
 MayoHarmInd$cohort <- "MayoClinic"
-mayoIndiv_parsed <- MayoHarmInd %>% distinct(individualID, cohort, sex, race, ageDeath, apoeGenotype, pmi, diagnosis, Braak, thal, diagn_4BrainClck)
+mayoIndiv_parsed <- MayoHarmInd %>% distinct(individualID, cohort, sex, race, ageDeath, age_sampling, is_postmortem, apoeGenotype, pmi, diagnosis, Braak, thal, diagn_4BrainClck)
 mayoIndiv_parsed$has_RNAseq <- mayoIndiv_parsed$individualID %in% MayoHarmInd$individualID
 mayoIndiv_parsed$has_WGS <- mayoIndiv_parsed$individualID %in% mayoSpc$individualID[match(MayoHarm_wgs_assay$specimenID, mayoSpc$specimenID)]
 mayoIndiv_parsed$has_snpArray <- mayoIndiv_parsed$individualID %in% mayoSpc$individualID[mayoSpc$assay == "snpArray"]
@@ -241,6 +253,9 @@ MSBBHarmInd$CERAD <- CERAD_dict$cerad[
         match(MSBBHarmInd$CERAD, CERAD_dict$msbb_code)
 ]
 
+MSBBHarmInd$age_sampling <- MSBBHarmInd$ageDeath
+colnames(MSBBHarmInd) <- gsub("isPostMortem", "is_postmortem", colnames(MSBBHarmInd))
+
 # RNAseq harmonization and WGS harmonization have been run through the same
 # pipelines, so let's focus on what's in there
 
@@ -248,7 +263,7 @@ MSBBHarmInd$CERAD <- CERAD_dict$cerad[
 MSBBHarm_wgs_assay <- read.csv(file.path(WGSHarm, "MSBB_assay_wholeGenomeSeq_metadata.csv"))
 
 MSBBHarmInd$cohort <- "MSBB"
-msbbIndiv_parsed <- MSBBHarmInd %>% distinct(individualID, cohort, sex, race, ageDeath, apoeGenotype, pmi, Braak, CERAD, CDR, plaqueMean, diagn_4BrainClck)
+msbbIndiv_parsed <- MSBBHarmInd %>% distinct(individualID, cohort, sex, race, ageDeath, age_sampling, is_postmortem, age_sampling, apoeGenotype, pmi, Braak, CERAD, CDR, plaqueMean, diagn_4BrainClck)
 msbbIndiv_parsed <- msbbIndiv_parsed[msbbIndiv_parsed$individualID != "", ]
 msbbIndiv_parsed$has_RNAseq <- msbbIndiv_parsed$individualID %in% MSBBHarmInd$individualID
 msbbIndiv_parsed$has_WGS <- msbbIndiv_parsed$individualID %in% msbbSpc$individualID[match(MSBBHarm_wgs_assay$specimenID, msbbSpc$specimenID)]
@@ -287,7 +302,21 @@ ROSMAPHarmInd$age_death[
 ROSMAPHarm_wgs_assay <- read.csv(file.path(WGSHarm, "ROSMAP_assay_wholeGenomeSeq_metadata.csv"))
 rosmapSpc <- read.csv(file.path(rosmap_dir, "ROSMAP_biospecimen_metadata.csv"))
 
-rosmapIndiv_parsed <- ROSMAPHarmInd %>% distinct(individualID, Study, msex, race, spanish, age_death, apoe_genotype, pmi, braaksc, ceradsc, cogdx, dcfdx_lv, diagn_4BrainClck)
+table(rosmapSpc$tissue, rosmapSpc$isPostMortem)
+
+rosmapSpc <- rosmapSpc[rosmapSpc$tissue != "blood", ]
+rosmapSpc$is_postmortem <- (rosmapSpc$isPostMortem & !is.na(rosmapSpc$isPostMortem)) | rosmapSpc$sampleStatus == "postmortem"
+
+rosmapSpc_uniq <- unique(rosmapSpc[, c("individualID", "isPostMortem", "samplingAge")])
+dupIds <- rosmapSpc_uniq$individualID[duplicated(rosmapSpc_uniq$individualID)]
+
+rosmapSpc_uniq <- rosmapSpc_uniq[!is.na(rosmapSpc_uniq$isPostMortem), ]
+
+ROSMAPHarmInd$age_sampling <- ROSMAPHarmInd$age_death
+ROSMAPHarmInd$is_postmortem <- TRUE
+
+
+rosmapIndiv_parsed <- ROSMAPHarmInd %>% distinct(individualID, Study, msex, race, spanish, age_death, age_sampling, is_postmortem, apoe_genotype, pmi, braaksc, ceradsc, cogdx, dcfdx_lv, diagn_4BrainClck)
 rosmapIndiv_parsed <- rosmapIndiv_parsed[rosmapIndiv_parsed$individualID != "", ]
 rosmapIndiv_parsed$has_RNAseq <- rosmapIndiv_parsed$individualID %in% ROSMAPHarmInd$individualID
 rosmapIndiv_parsed$has_WGS <- rosmapIndiv_parsed$individualID %in% rosmapSpc$individualID[match(ROSMAPHarm_wgs_assay$specimenID, rosmapSpc$specimenID)]
@@ -390,6 +419,8 @@ rosmapIndiv_parsed <- rosmapIndiv_parsed[,
                 "sex",
                 "race",
                 "ageDeath",
+                "age_sampling",
+                "is_postmortem",
                 "apoeGenotype",
                 "pmi",
                 "diagnosis",
@@ -488,30 +519,30 @@ amp_ad_ind_mdat_merged <- rbind.data.frame(
         msbbIndiv_parsed
 )
 
-sum(amp_ad_ind_mdat_merged$has_RNAseq & (amp_ad_ind_mdat_merged$has_WGS | amp_ad_ind_mdat_merged$has_snpArray))
+#sum(amp_ad_ind_mdat_merged$has_RNAseq & (amp_ad_ind_mdat_merged$has_WGS | amp_ad_ind_mdat_merged$has_snpArray))
 
-clock_train_test_f <- "./data/metadata/brain_clock/train_test.csv"
+#clock_train_test_f <- "./data/metadata/brain_clock/train_test.csv"
 
-clock_train_test <- read.csv(clock_train_test_f, row.names = 1)
+#clock_train_test <- read.csv(clock_train_test_f, row.names = 1)
 
-clock_training_inds <- unique(
-        clock_train_test$individualID[clock_train_test$train_test_split == "train"]
-)
-table(clock_train_test$substudy[match(clock_training_inds, clock_train_test$individualID)])
+#clock_training_inds <- unique(
+#        clock_train_test$individualID[clock_train_test$train_test_split == "train"]
+#)
+#table(clock_train_test$substudy[match(clock_training_inds, clock_train_test$individualID)])
 
-amp_ad_ind_mdat_merged$used_in_clock_training <- make.names(
-        amp_ad_ind_mdat_merged$individualID
-) %in% make.names(clock_training_inds)
+#amp_ad_ind_mdat_merged$used_in_clock_training <- make.names(
+#        amp_ad_ind_mdat_merged$individualID
+#) %in% make.names(clock_training_inds)
 
 
-amp_ad_ind_mdat_merged <- amp_ad_ind_mdat_merged[, c(1:2, 18, 3:17, 19)]
+#amp_ad_ind_mdat_merged <- amp_ad_ind_mdat_merged[, c(1:2, 18, 3:17, 19)]
 
 write.csv(
         amp_ad_ind_mdat_merged,
         file = file.path(outDir, "amp_ad_individual_mdat.csv")
 )
 
-sum(amp_ad_ind_mdat_merged$has_RNAseq & (amp_ad_ind_mdat_merged$has_WGS | amp_ad_ind_mdat_merged$has_snpArray) & !amp_ad_ind_mdat_merged$used_in_clock_training)
+sum(amp_ad_ind_mdat_merged$has_RNAseq & (amp_ad_ind_mdat_merged$has_WGS | amp_ad_ind_mdat_merged$has_snpArray))
 
 
 

@@ -1,0 +1,10 @@
+# Connection instructions
+
+To access the jupyter notebook execute on your personal machine:
+ssh -N -J gsantamaria@access-iris.uni.lu:8022 -L 8888:127.0.0.1:8888 gsantamaria@172.21.14.60
+
+If you have a special ssh key:
+ssh -i ~/.ssh/id_ed25519 -N -J gsantamaria@access-iris.uni.lu:8022 -L 8888:127.0.0.1:8888 gsantamaria@172.21.14.60
+
+Then navigate to:
+http://127.0.0.1:8888/?token=deca42020e62eae2d09fe5bedb52cbab9f77512bb627de73

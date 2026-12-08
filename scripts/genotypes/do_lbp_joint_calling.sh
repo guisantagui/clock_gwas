@@ -152,13 +152,21 @@ remove_crams() {
 }
 
 # Samples to process -----------------------------------------------------------
-local_s=(); remote_s=(); n_done=0
+# A done sample whose CRAM is still on scratch (e.g. the driver was killed while
+# its batch was running) gets its scratch CRAM removed here, same checks as above.
+local_s=(); remote_s=(); n_done=0; leftover=()
 while read -r s; do
-        if sample_done "$s"; then n_done=$((n_done + 1))
+        if sample_done "$s"; then
+                n_done=$((n_done + 1))
+                [[ -e $(cram_of "$s") ]] && leftover+=("$s")
         elif on_scratch "$s"; then local_s+=("$s")
         else remote_s+=("$s")
         fi
 done < <(ls "$atlas_cram_dir" | sort -V)
+if (( ${#leftover[@]} > 0 && TEST_N == 0 )) && [[ ${DRY_RUN:-0} != 1 ]]; then
+        log "removing the scratch CRAMs of ${#leftover[@]} already-done samples"
+        remove_crams "${leftover[@]}"
+fi
 pending=("${local_s[@]}" "${remote_s[@]}")
 (( TEST_N > 0 )) && pending=("${pending[@]:0:TEST_N}")
 n=${#pending[@]}
