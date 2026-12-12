@@ -1,12 +1,130 @@
 # Project status: brain clock age-acceleration GWAS
 
-_Last updated: 2026-11-17._ Short, living summary of where the project stands.
+_Last updated: 2026-12-08 (aims / phases only; the "Where we are" table below is still from 2026-11-17)._ Short, living summary of where the project stands.
 Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.md).
 
 ## Goal
 Genetic determinants of deviation from healthy brain ageing. Phenotype = out-of-sample
 transcriptomic age gap (predicted − chronological, residualised on controls), globally and per
 brain region; plus disease associations of (regional) acceleration.
+
+### Main aims (agreed 2026-12-08)
+1. **GWAS of brain transcriptomic age acceleration** (REGENIE): global `gap_blup` (all genotyped
+   individuals, ~2,460 with a gap in v4), with per-region gaps as secondary phenotypes.
+2. **Age-dependent genetic effects**: SNP × age interaction on the gap, to find variants whose effect
+   on acceleration changes with age.
+3. **Polygenic score of accelerated ageing** built from aim 1, then **replication in a
+   collaborator's large genotype-only cohort with clinical outcomes**: does the PRS predict
+   disease / clinical outcomes there?
+4. **Functional integration**: link acceleration of specific brain regions, specific diseases, the
+   genetic determinants (aims 1–2) and the clock's predictor genes (enrichment, eQTL /
+   colocalisation, MR-style causal selection of clock features; see aim 5).
+5. **Damaging vs adaptive transcriptomic ageing (MR)**, the expression analogue of Ying et al. 2024
+   (Nature Aging, "Causality-enriched epigenetic age uncouples damage and adaptation", in
+   `notes.md`; DamAge / AdaptAge). For each clock / age-associated gene: MR effect of its expression
+   (cis-eQTL instruments, public brain eQTLs e.g. MetaBrain / GTEx) on public GWAS of ageing traits
+   (MRI brain age, cognition, lifespan / healthspan, AD, PD, LBD, ALS, stroke, WMH) + colocalisation;
+   age direction = the gene's marginal age trend in our controls, per region (not the elastic-net
+   coefficients, which are unstable: 278 genes in all 16 models). sign(MR) × sign(age) →
+   damaging / adaptive (as in the paper's 2×2). Then: are clock genes enriched for putatively causal
+   genes? Build damaging and adaptive clocks and test them against disease status, stage and region.
+   MR directly on the gap is not possible (no strong instruments for the gap; gap as outcome of its
+   own clock genes is circular).
+
+### Phases (2026-12-08)
+| Phase | Content | Needs | Collaborator |
+|---|---|---|---|
+| 1. Expression story (can start now) | Aim 5 + regional acceleration × disease / stage | clock v4, public eQTL + GWAS summary stats; no paired genotypes needed | no |
+| 2. Genomics | Own cis-eQTLs per region, age- and disease-dependent eQTLs; external neurodegeneration PRSs vs gap **in controls only** (avoids circularity, ~810 genotyped controls; also vs Braak/CERAD in controls); gap GWAS | merged WGS (LBP calling, QC, KING, PCs) | no |
+| 3. Replication | Send score weights (gap PRS and/or genetically predicted damaging / adaptive clocks); collaborator computes them on their genotype-only cohort and tests clinical outcomes | phases 1–2 | yes: contact during phase 2 (only weights are exchanged, no data) |
+
+Novelty check (quick web search, 2026-12-08; not systematic, repeat before writing up): no brain
+transcriptomic clock with MR-based damaging / adaptive classification found, and no GWAS of brain
+transcriptomic age (only an old cerebellum methylation-age GWAS). Related: Ying 2024 (blood
+methylation); blood eQTL MR on lifespan (16 genes); sc-eQTL MR on epigenetic age acceleration;
+SMR of brain genes on epigenetic age; MRI brain-age GWAS (Nature Aging 2025, 59 loci: usable MR
+outcome); age effects on eQTLs in GTEx; MetaBrain already pools AMP-AD RNA-seq + genotypes for eQTLs.
+
+### Feasibility notes (2026-12-08; to revisit once ancestry / QC numbers exist)
+- N ≈ 2,460 (of whom ~810 controls), four WGS cohorts, mixed diagnoses. At p < 5e-8 with 80% power,
+  only variants explaining ≳1.6% of the gap variance are detectable: expect few or no new loci,
+  except large-effect ones (APOE is the likely one, partly through case status).
+- Case status drives the gap (cases +2–4 y), so disease-risk loci can appear as "ageing" loci.
+  Run both: all individuals adjusted for diagnosis, and controls only (sensitivity).
+- Genome-wide SNP × age interaction is underpowered (interactions need several times the N of main
+  effects) and age here is age at death/sampling, confounded with cohort and survival (90+). More
+  realistic: interaction for a few candidates (APOE, top hits) and PRS × age.
+- A PRS from N ≈ 2,500 will explain little variance (≈0.1–0.5% expected): replication needs the
+  collaborator cohort to be large (tens of thousands for disease outcomes), and APOE should be
+  analysed in and out of the score.
+- Better-powered complements: (a) existing large-GWAS PRSs (AD, PD, longevity, epigenetic clocks,
+  MRI brain age) tested against the gap in our data; (b) a genetically predicted clock (eQTL
+  weights, PrediXcan-style, applied to the clock genes) that the collaborator can compute from
+  genotypes alone, independent of our GWAS power; (c) aim 4's phenotype-level analyses (regional
+  acceleration × disease) use all ~8,600 samples and are well powered.
+- Power of phase 2 parts differs: cis-eQTL main effects are well powered (eQTLs often explain
+  5–50% of a gene's expression; GTEx found thousands of eGenes per brain region with N ≈ 150–250, we
+  have ~300–1,700 genotyped individuals per region). Age- / disease-dependent eQTLs: moderate (best
+  in frontal cortex, the largest region). External PRS vs gap in ~810 controls: detects r ≳ 0.1
+  only. Gap GWAS: low (see above).
+- Bulk age trends partly reflect cell-composition change: adjust with deconvolution, and consider
+  single-nucleus data (e.g. ROSMAP snRNA-seq, SEA-AD, ASAP) + brain cell-type eQTLs for a
+  cell-type-resolved version of aim 5 (extension, not first step).
+- Possible extra RNA-seq: ASAP CRN Cloud (Zenodo 20186059; PD post-mortem bulk/sc/spatial RNA-seq).
+
+### External summary statistics for aim 5 (updated 2026-12-09)
+Downloads live on scratch: `/scratch/users/gsantamaria/test_large_files/gwas_clock/data/eqtl/`
+(folder holds outcome GWAS despite its name). Commands and sources: `download_notes.md` there.
+Record md5s there and check files with `gzip -t` / `unzip -t`.
+
+**Outcome GWAS: core ageing traits (Ying et al. 2024 set; decide damaging vs adaptive)**. All GRCh37.
+
+| Trait | Source | Status | Notes |
+|---|---|---|---|
+| Aging-GIP1, GIP1-adj | Timmers 2022, DataShare 10.7488/ds/2972 (`_alltraits` files) | downloaded | PC1 of 6 traits; per-trait columns in SD units |
+| Healthy ageing (multivariate) | Timmers 2020, DataShare 10283/3599 | downloaded | `beta1/se/p`; also has univariate healthspan/lifespan/longevity columns (SNP intersection only) |
+| Parental lifespan | Timmers 2019, DataShare 10.7488/ds/2463 (`DS_10283_3209.zip`) | downloaded | −logHR (positive = longer life) |
+| Longevity (90th pct) | Deelen 2019, GWAS Catalog GCST008598 | downloaded | logOR; 99th pct (GCST008599) optional sensitivity |
+| Healthspan | Zenin 2019, Zenodo 1302861 | downloaded | −logHR |
+| Frailty index | Atkins 2021, figshare 10.6084/m9.figshare.9204998.v3 | downloaded | higher = frailer (flip) |
+| Self-rated health | Neale lab UKB round 2, field 2178 (+ `variants.tsv.bgz`) | downloaded | 1 = excellent … 4 = poor (flip); no rsIDs in main file |
+
+Rule: use the original single-study files for the single traits (full SNP coverage, own p / EAF / N);
+the combined files only for GIP1 and healthy ageing, and to cross-check harmonisation. One source per trait.
+UKB-based outcomes overlap each other: agreement between them is not replication.
+
+**Outcome GWAS: biomarker annotation (not used for the classification)**
+
+| Trait | Source | Status | Notes |
+|---|---|---|---|
+| Epigenetic age acceleration (IEAA, EEAA) | Gibson 2019, DataShare 10.7488/ds/2631 | downloaded | IEAA preferred; higher = older (flip); check build/columns (no README) |
+| Telomere length | Codd 2021 | not downloaded | ambiguous direction (CVD vs cancer); optional |
+| mLOY | Thompson 2019 | skip | male-only, blood clonal expansion |
+
+**Outcome GWAS: brain / disease (main contribution: do the classes matter for brain disease?)**
+
+| Trait | Source | Status | Notes |
+|---|---|---|---|
+| MRI brain age gap | Jawinski 2025, Zenodo 14826943 | downloaded | `full.eur.{gwm,gm,wm}` (N≈54,900) + `pgsweights.gwm` (SBayesRC, for a brain-age PGS in our controls); skip discov / replic / multi; positive = older brain |
+| Alzheimer's | Bellenguez 2022, GWAS Catalog GCST90027158 (stage I; 39,106 cases + 46,828 proxy cases + 401,577 controls) | downloaded | GRCh38 with rsIDs (no liftover); proxy cases shrink ORs; filter low `n_cases`; exclude / flag APOE region (chr19 ~44–46 Mb) |
+| Parkinson's | Nalls 2019, GWAS Catalog GCST009325 (original GRCh37 + harmonised GRCh38 with rsIDs) | downloaded | public version without 23andMe (N = 482,730) is enough (decided 2026-12-09); the IPDGC link (pdgenetics.org) is dead, domain now a spam site: don't use; filter low `N_cases` SNPs; newer GP2 / FinnGen meta-analyses if PD becomes central |
+| Lewy body dementia | Chia 2021, GWAS Catalog GCST90001390 (2,591 cases, 4,027 controls) | to download | GRCh38; many variants lack rsIDs in the original (harmonised file adds them); small: wide CIs |
+| ALS | van Rheenen 2021, GWAS Catalog GCST90027164 (EUR only; 27,205 cases, 110,881 controls) | to download | GRCh37 with rsIDs; `N_effective` per SNP |
+| Stroke | GIGASTROKE, Mishra 2022, GWAS Catalog GCST90104539 (any), GCST90104540 (ischaemic), GCST90104543 (small vessel), EUR | to download | GRCh37 without rsIDs (harmonised files add rsIDs, GRCh38); effect allele = risk allele; small vessel closest to brain |
+| Cognition | Savage 2018, GWAS Catalog GCST006250 (intelligence, N = 269,867) | to download | GRCh37 with rsIDs; standardised beta from Z |
+| Brain imaging (volumes, WMH) | UKB BIG40, Smith 2021, GWAS Catalog GCST90002426–GCST90006360 (one per IDP; discovery N≈21k) | to download | BIG40 server 403 (Dec 2026): use the Catalog; chosen: WMH 3862, grey 2430, brain 2434, hippocampus L/R 2444/2445, lateral ventricles L/R 2616/2633; GRCh37, no EAF |
+
+**Exposure: brain cis-eQTLs (full summary statistics needed, not only top hits)**
+
+| Source | Use | Status |
+|---|---|---|
+| MetaBrain (cortex EUR ~2,700; cerebellum, basal ganglia, hippocampus, spinal cord) | main exposure; already pools AMP-AD, GTEx, NABEC | downloaded 2026-12-11 (all 7 sets incl. cortex AFR / EAS, 315 files, 39 GB, md5 OK); GRCh38 |
+| eQTL Catalogue r8: **GTEx v10** brain tissues (13, N 180–298; QTD000146–QTD000206) | second source; regions MetaBrain lacks | downloaded 2026-12-11 (13 tissues, 40 GB, sizes match server; was ~45 GB est. `*.all.tsv.gz`; GRCh38, rsIDs; effect allele = alt); ROSMAP / CommonMind / BrainSeq also there but already in MetaBrain |
+| Bryois 2022 single-nucleus eQTLs (Zenodo 6104982, CC-BY) | cell type driving each gene | to download (~4 GB); no SE column (derive from p); alleles in `snp_pos.txt.gz` |
+| eQTLGen (blood) | comparison only | optional |
+
+Own cis-eQTLs (phase 2) are not needed to start: they would largely duplicate MetaBrain. They add
+age- / disease-dependent eQTLs, LBP (living tissue) and region-specific validation.
 
 ## Where we are
 
@@ -49,6 +167,9 @@ brain region; plus disease associations of (regional) acceleration.
 - 90+: excluded from training labels; gap from sex-specific life-table expectation (90+ = 94.81 F /
   94.10 M); 90+ indicator in downstream models; sensitivity analysis excluding them.
 - BrainSeq treated as no-genomics (SNP arrays not accessible). `brainSeq_pI` kept as external validation.
+- Aim 5 outcomes (2026-12-09): Ying's eight ageing traits decide damaging vs adaptive; brain / disease
+  GWAS test relevance; biomarkers (epigenetic age, telomeres) only annotate. Parkinson's: public
+  Nalls 2019 (no 23andMe application).
 
 ## Conventions
 - **Git/GitHub is done manually by the user**: Claude does not commit, push, pull, merge or open PRs;
