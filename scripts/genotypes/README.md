@@ -34,10 +34,13 @@ controlled-access IDs, never commit them).
 ```bash
 micromamba create -f scripts/genotypes/env_gwas.yml          # once, on a compute node
 micromamba activate gwas                                     # the scripts call activate_env themselves
-micromamba env export -n gwas --explicit > scripts/genotypes/env_gwas.lock.txt   # TODO: not written yet
+micromamba env export -n gwas --explicit > scripts/genotypes/env_gwas.lock.txt   # exact versions (written 2026-12-13)
 ```
 
-GATK, bcftools, Picard and plink2 come from this environment. `make_sample_map.R` runs in the R
+To rebuild exactly the same environment: `micromamba create -n gwas -f scripts/genotypes/env_gwas.lock.txt`.
+GATK, bcftools, Picard and plink2 come from this environment (lock file: GATK 4.6.2.0, bcftools /
+htslib 1.21, Picard 2.20.4, plink2 2.0.0a7). The env lives on project storage:
+`/mnt/aiongpfs/projects/car_t_methylome/software/micromamba/envs/gwas`. `make_sample_map.R` runs in the R
 environment used by the clock scripts (`conda activate r-4.3.1`).
 
 ## 1. Inventory and references (once)
@@ -146,12 +149,19 @@ bash scripts/genotypes/06_lbp_genotype_gvcfs.sh prep          # checks all chunk
 sbatch --array=1-126%40 scripts/genotypes/06_lbp_genotype_gvcfs.sh
 ```
 
-One task = one ~25 Mb block, all 493 samples: `GenomicsDBImport` -> `GenotypeGVCFs` -> SNPs only ->
+One task = one ~25 Mb block, all 493 samples: `GenomicsDBImport` -> `GenotypeGVCFs` on ~5 Mb pieces one
+after another (`PIECE_BP`), concatenated -> SNPs only ->
 GATK hard filters written to the FILTER column (nothing removed yet): QD < 2, QUAL < 30, SOR > 3,
 FS > 60, MQ < 40, MQRankSum < −12.5, ReadPosRankSum < −8, ExcessHet > 54.69. Output
 `$LBP_DIR/blocks/block_NNN.vcf.gz` (+ `.tbi`, `.done`); the temporary GenomicsDB workspace in
 `$LBP_DIR/tmp_joint/` is deleted at the end of each task. Tasks with `.done` are skipped, so
-resubmitting the same array is safe.
+resubmitting the same array is safe, and a killed task resumes: it reuses a finished import and the
+finished pieces (`.done` markers in `tmp_joint/<block>/`). Never run two tasks on the same block at once.
+
+- **Why pieces (2026-12-13):** the first run called GenotypeGVCFs once per block with `--mem=48GB`.
+  Its memory grows along the interval, and full 25 Mb blocks were OOM-killed after ~18 h at 67–78% of
+  the block. Small blocks (0.3–10 Mb) finished. Now: 5 Mb pieces and `--mem=64GB`. Timing of a full
+  block: import ~4.5 h, genotyping ~1 h per Mb.
 
 - `prep` prints `%100`; we used `%40` because each running task holds a GenomicsDB workspace of all
   samples on scratch. Raise it later if space allows:

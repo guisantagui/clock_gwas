@@ -3,12 +3,17 @@
 # Genotypes, step 6 (LBP): joint genotyping of the gVCFs from step 5.         #
 #                                                                              #
 # One array task = one block (~25 Mb within a chromosome, 05a):               #
-#   GenomicsDBImport (all samples, that block) -> GenotypeGVCFs -> SNPs only  #
+#   GenomicsDBImport (all samples, that block) -> GenotypeGVCFs in ~5 Mb     #
+#   pieces (PIECE_BP; one call per block ran out of memory) -> concat ->      #
+#   SNPs only                                                                  #
 #   -> GATK hard filters (FILTER column set, nothing removed yet):            #
 #      QD < 2, QUAL < 30, SOR > 3, FS > 60, MQ < 40, MQRankSum < -12.5,       #
 #      ReadPosRankSum < -8, ExcessHet > 54.69                                 #
 #   Output: $LBP_DIR/blocks/<block>.vcf.gz (+ .tbi, .done). The GenomicsDB    #
 #   workspace is deleted at the end (it is only an intermediate).             #
+#   Resumable: a resubmitted task reuses a finished import and finished      #
+#   pieces (.done markers in tmp_joint/<block>/). Never run two tasks on the  #
+#   same block at the same time.                                               #
 #                                                                              #
 # Usage (from the project root):                                              #
 #   bash scripts/genotypes/06_lbp_genotype_gvcfs.sh prep                       #
@@ -21,7 +26,7 @@
 #SBATCH -N 1
 #SBATCH --ntasks-per-node=1
 #SBATCH -c 4
-#SBATCH --mem=48GB
+#SBATCH --mem=64GB
 #SBATCH --time=2-00:00:00
 #SBATCH -p batch
 #SBATCH --qos=normal
@@ -69,26 +74,69 @@ if [[ -e $out.done ]]; then echo "$block already done"; exit 0; fi
 [[ -s $maps/$chunk.tsv ]] || { echo "no sample map for $chunk: run '$0 prep' first"; exit 1; }
 
 tmp=$LBP_DIR/tmp_joint/$block
-rm -rf "$tmp"; mkdir -p "$tmp"
+mkdir -p "$tmp"
 java_opts="-Xmx32g -Xms8g -XX:ParallelGCThreads=2 -Djava.io.tmpdir=$tmp"
 
-echo "[$(date)] $block ($contig, $(awk '{s += $3 - $2} END {print s}' "$bed") bp, $(wc -l < "$maps/$chunk.tsv") samples): GenomicsDBImport"
-gatk --java-options "$java_opts" GenomicsDBImport \
-        --sample-name-map "$maps/$chunk.tsv" \
-        --genomicsdb-workspace-path "$tmp/db" \
-        -L "$bed" --merge-input-intervals \
-        --batch-size 50 \
-        --reader-threads "$THREADS" \
-        --genomicsdb-shared-posixfs-optimizations true \
-        --tmp-dir "$tmp"
+# Resumable: the import and each GenotypeGVCFs piece leave a .done marker in $tmp,
+# so a resubmitted task (e.g. after a timeout or OOM) skips the finished parts.
+# Never run two tasks on the same block at once: they would share $tmp.
+if [[ ! -e $tmp/db.done ]]; then
+        rm -rf "$tmp/db" "$tmp/pieces" "$tmp/geno"
+        echo "[$(date)] $block ($contig, $(awk '{s += $3 - $2} END {print s}' "$bed") bp, $(wc -l < "$maps/$chunk.tsv") samples): GenomicsDBImport"
+        gatk --java-options "$java_opts" GenomicsDBImport \
+                --sample-name-map "$maps/$chunk.tsv" \
+                --genomicsdb-workspace-path "$tmp/db" \
+                -L "$bed" --merge-input-intervals \
+                --batch-size 50 \
+                --reader-threads "$THREADS" \
+                --genomicsdb-shared-posixfs-optimizations true \
+                --tmp-dir "$tmp"
+        touch "$tmp/db.done"
+else
+        echo "[$(date)] $block: GenomicsDB workspace already imported, reusing it"
+fi
 
-echo "[$(date)] $block: GenotypeGVCFs"
-gatk --java-options "$java_opts" GenotypeGVCFs \
-        -R "$FASTA" \
-        -V "gendb://$tmp/db" \
-        -L "$bed" --merge-input-intervals \
-        -O "$tmp/raw.vcf.gz" \
-        --tmp-dir "$tmp"
+# GenotypeGVCFs over the whole ~25 Mb block with 493 samples keeps growing in
+# memory and was OOM-killed at 48 GB after ~70% of the block (2026-12-13). So it
+# runs on pieces of ~PIECE_BP calling bp (split at interval boundaries, cut
+# inside an interval where needed), one after another, then the pieces are
+# concatenated in order. GenotypeGVCFs only emits records starting inside -L, so
+# adjacent pieces do not overlap.
+PIECE_BP=${PIECE_BP:-5000000}
+mkdir -p "$tmp/pieces" "$tmp/geno"
+if [[ ! -e $tmp/pieces/list.txt ]]; then
+        awk -v size="$PIECE_BP" -v dir="$tmp/pieces" 'BEGIN {OFS = "\t"; k = 1; acc = 0}
+                {
+                        s = $2; e = $3
+                        while (s < e) {
+                                take = size - acc; if (e - s < take) take = e - s
+                                f = sprintf("%s/piece_%03d.bed", dir, k)
+                                print $1, s, s + take >> f
+                                s += take; acc += take
+                                if (acc >= size) {k++; acc = 0}
+                        }
+                }' "$bed"
+        ls "$tmp"/pieces/piece_*.bed | sort > "$tmp/pieces/list.txt"
+fi
+n_pieces=$(wc -l < "$tmp/pieces/list.txt")
+while read -r pbed; do
+        pn=$(basename "$pbed" .bed); pout=$tmp/geno/$pn.vcf.gz
+        [[ -e $pout.done ]] && continue
+        echo "[$(date)] $block: GenotypeGVCFs $pn of $n_pieces ($(awk '{s += $3 - $2} END {print s}' "$pbed") bp)"
+        gatk --java-options "$java_opts" GenotypeGVCFs \
+                -R "$FASTA" \
+                -V "gendb://$tmp/db" \
+                -L "$pbed" --merge-input-intervals \
+                --genomicsdb-shared-posixfs-optimizations true \
+                -O "$pout" \
+                --tmp-dir "$tmp"
+        touch "$pout.done"
+done < "$tmp/pieces/list.txt"
+
+echo "[$(date)] $block: concatenating $n_pieces pieces"
+mapfile -t pieces < <(sed 's#/pieces/\(piece_[0-9]*\)\.bed$#/geno/\1.vcf.gz#' "$tmp/pieces/list.txt")
+bcftools concat -Oz -o "$tmp/raw.vcf.gz" --threads "$THREADS" "${pieces[@]}"
+bcftools index -t "$tmp/raw.vcf.gz"
 
 echo "[$(date)] $block: SNPs + hard filters"
 gatk --java-options "$java_opts" SelectVariants \
@@ -106,7 +154,7 @@ gatk --java-options "$java_opts" VariantFiltration \
 
 mv "$tmp/filtered.vcf.gz" "$out"
 mv "$tmp/filtered.vcf.gz.tbi" "$out.tbi"
-n_all=$(bcftools index -n "$out")
+n_all=$(bcftools view -H "$out" | wc -l)   # GATK .tbi has no record counts: index -n gave 0
 n_pass=$(bcftools view -H -f PASS "$out" | wc -l)
 rm -rf "$tmp"
 touch "$out.done"
