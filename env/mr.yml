@@ -1,0 +1,53 @@
+# Mendelian randomisation / colocalisation environment for clock_gwas aim 5.
+#
+# Create:   micromamba create -f env/mr.yml
+#           micromamba run -n mr Rscript env/mr_post_install.R   # R packages not on conda
+# Exact versions that were installed: env/mr.lock.yml (conda) + env/mr_r_packages.tsv (all R packages).
+# Rebuild from the lock instead of this file to get the same versions.
+name: mr
+channels:
+  - conda-forge
+  - bioconda
+channel_priority: strict
+
+dependencies:
+  # R + Bioconductor
+  - r-base
+  - r-biocmanager
+  - r-remotes
+  - bioconductor-mungesumstats             # standardise / lift over / rsID-match GWAS sumstats
+  - bioconductor-bsgenome.hsapiens.ncbi.grch38        # reference allele checks (GRCh38)
+  - bioconductor-bsgenome.hsapiens.1000genomes.hs37d5 # reference allele checks (GRCh37)
+  - bioconductor-genomicranges
+  - bioconductor-rtracklayer               # liftOver with UCSC chain files
+
+  # MR / colocalisation
+  - r-coloc
+  - r-susier
+  - r-ieugwasr
+  - r-mendelianrandomization
+  - r-meta                                 # TwoSampleMR dependencies available on conda
+  - r-psych
+  - r-pbapply
+  - r-plyr
+  - r-reshape2
+  - r-gridextra
+  - r-cowplot
+
+  # data handling / plotting
+  - r-data.table
+  - r-arrow
+  - r-optparse
+  - r-ggplot2
+  - r-dplyr
+  - r-tidyr
+
+  # command-line tools (clumping, LD, VCF / tabix)
+  - plink                                  # 1.9: --clump, --r
+  - plink2
+  - bcftools
+  - htslib
+
+  # to compile the few R packages installed from source in mr_post_install.R
+  - compilers
+  - make

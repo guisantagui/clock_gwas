@@ -34,10 +34,11 @@ controlled-access IDs, never commit them).
 ```bash
 micromamba create -f scripts/genotypes/env_gwas.yml          # once, on a compute node
 micromamba activate gwas                                     # the scripts call activate_env themselves
-micromamba env export -n gwas --explicit > scripts/genotypes/env_gwas.lock.txt   # exact versions (written 2026-12-13)
+micromamba env export -n gwas > env/gwas.lock.yml           # exact versions (written 2026-12-14)
 ```
 
-To rebuild exactly the same environment: `micromamba create -n gwas -f scripts/genotypes/env_gwas.lock.txt`.
+To rebuild exactly the same environment: `micromamba create -f env/gwas.lock.yml`. (The earlier
+`scripts/genotypes/env_gwas.lock.txt` has the same versions but is git-ignored by the `*.txt` rule.)
 GATK, bcftools, Picard and plink2 come from this environment (lock file: GATK 4.6.2.0, bcftools /
 htslib 1.21, Picard 2.20.4, plink2 2.0.0a7). The env lives on project storage:
 `/mnt/aiongpfs/projects/car_t_methylome/software/micromamba/envs/gwas`. `make_sample_map.R` runs in the R
@@ -162,6 +163,11 @@ finished pieces (`.done` markers in `tmp_joint/<block>/`). Never run two tasks o
   Its memory grows along the interval, and full 25 Mb blocks were OOM-killed after ~18 h at 67–78% of
   the block. Small blocks (0.3–10 Mb) finished. Now: 5 Mb pieces and `--mem=64GB`. Timing of a full
   block: import ~4.5 h, genotyping ~1 h per Mb.
+- **Validated (2026-12-13):** block_036 (6.2 Mb) re-run in 2 pieces gave the same 111,718 records, the
+  same PASS set (91,495), identical genotypes and FILTER values. The only difference: `QD` in 1,420
+  records of the second piece. GATK replaces QD values above 35 with a random draw around 30 (to avoid
+  inflated QD at very high depth), and a new piece restarts that random sequence. No effect on the
+  QD < 2 filter, and step 7 drops INFO anyway. Test output: `$LBP_DIR/test_pieces/` (can be deleted).
 
 - `prep` prints `%100`; we used `%40` because each running task holds a GenomicsDB workspace of all
   samples on scratch. Raise it later if space allows:

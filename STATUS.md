@@ -108,11 +108,12 @@ UKB-based outcomes overlap each other: agreement between them is not replication
 | MRI brain age gap | Jawinski 2025, Zenodo 14826943 | downloaded | `full.eur.{gwm,gm,wm}` (N≈54,900) + `pgsweights.gwm` (SBayesRC, for a brain-age PGS in our controls); skip discov / replic / multi; positive = older brain |
 | Alzheimer's | Bellenguez 2022, GWAS Catalog GCST90027158 (stage I; 39,106 cases + 46,828 proxy cases + 401,577 controls) | downloaded | GRCh38 with rsIDs (no liftover); proxy cases shrink ORs; filter low `n_cases`; exclude / flag APOE region (chr19 ~44–46 Mb) |
 | Parkinson's | Nalls 2019, GWAS Catalog GCST009325 (original GRCh37 + harmonised GRCh38 with rsIDs) | downloaded | public version without 23andMe (N = 482,730) is enough (decided 2026-12-09); the IPDGC link (pdgenetics.org) is dead, domain now a spam site: don't use; filter low `N_cases` SNPs; newer GP2 / FinnGen meta-analyses if PD becomes central |
-| Lewy body dementia | Chia 2021, GWAS Catalog GCST90001390 (2,591 cases, 4,027 controls) | to download | GRCh38; many variants lack rsIDs in the original (harmonised file adds them); small: wide CIs |
-| ALS | van Rheenen 2021, GWAS Catalog GCST90027164 (EUR only; 27,205 cases, 110,881 controls) | to download | GRCh37 with rsIDs; `N_effective` per SNP |
-| Stroke | GIGASTROKE, Mishra 2022, GWAS Catalog GCST90104539 (any), GCST90104540 (ischaemic), GCST90104543 (small vessel), EUR | to download | GRCh37 without rsIDs (harmonised files add rsIDs, GRCh38); effect allele = risk allele; small vessel closest to brain |
-| Cognition | Savage 2018, GWAS Catalog GCST006250 (intelligence, N = 269,867) | to download | GRCh37 with rsIDs; standardised beta from Z |
-| Brain imaging (volumes, WMH) | UKB BIG40, Smith 2021, GWAS Catalog GCST90002426–GCST90006360 (one per IDP; discovery N≈21k) | to download | BIG40 server 403 (Dec 2026): use the Catalog; chosen: WMH 3862, grey 2430, brain 2434, hippocampus L/R 2444/2445, lateral ventricles L/R 2616/2633; GRCh37, no EAF |
+| Lewy body dementia | Chia 2021, GWAS Catalog GCST90001390 (2,591 cases, 4,027 controls) | downloaded 2026-12-14 (md5 OK) | GRCh38; many variants lack rsIDs in the original (harmonised file adds them); small: wide CIs |
+| ALS | van Rheenen 2021, GWAS Catalog GCST90027164 (EUR only; 27,205 cases, 110,881 controls) | downloaded 2026-12-14 (md5 OK) | GRCh37 with rsIDs; `N_effective` per SNP |
+| Stroke | GIGASTROKE, Mishra 2022, GWAS Catalog GCST90104539 (any), GCST90104540 (ischaemic), GCST90104543 (small vessel), EUR | downloaded 2026-12-14 (md5 OK) | GRCh37 without rsIDs (harmonised files add rsIDs, GRCh38); effect allele = risk allele; small vessel closest to brain |
+| Cognition | Savage 2018, GWAS Catalog GCST006250 (intelligence, N = 269,867) | downloaded 2026-12-14 (md5 OK) | GRCh37 with rsIDs; standardised beta from Z |
+| Cognitive decline | Schoeler 2025, GWAS Catalog GCST90565846 (UKB global cognitive decline, log-difference score, N = 103,938; baseline 836, per-test 848–852 optional) | downloaded 2026-12-14 (md5 OK) | original GRCh37 without rsIDs (harmonised GRCh38 + rsIDs); REGENIE; check sign of "decline" in the paper; low h², few loci: low power |
+| Brain imaging (volumes, WMH) | UKB BIG40, Smith 2021, GWAS Catalog GCST90002426–GCST90006360 (one per IDP; discovery N≈21k) | downloaded 2026-12-14 (md5 OK) | BIG40 server 403 (Dec 2026): use the Catalog; chosen: WMH 3862, grey 2430, brain 2434, hippocampus L/R 2444/2445, lateral ventricles L/R 2616/2633; GRCh37, no EAF |
 
 **Exposure: brain cis-eQTLs (full summary statistics needed, not only top hits)**
 
@@ -120,8 +121,8 @@ UKB-based outcomes overlap each other: agreement between them is not replication
 |---|---|---|
 | MetaBrain (cortex EUR ~2,700; cerebellum, basal ganglia, hippocampus, spinal cord) | main exposure; already pools AMP-AD, GTEx, NABEC | downloaded 2026-12-11 (all 7 sets incl. cortex AFR / EAS, 315 files, 39 GB, md5 OK); GRCh38 |
 | eQTL Catalogue r8: **GTEx v10** brain tissues (13, N 180–298; QTD000146–QTD000206) | second source; regions MetaBrain lacks | downloaded 2026-12-11 (13 tissues, 40 GB, sizes match server; was ~45 GB est. `*.all.tsv.gz`; GRCh38, rsIDs; effect allele = alt); ROSMAP / CommonMind / BrainSeq also there but already in MetaBrain |
-| Bryois 2022 single-nucleus eQTLs (Zenodo 6104982, CC-BY) | cell type driving each gene | to download (~4 GB); no SE column (derive from p); alleles in `snp_pos.txt.gz` |
-| eQTLGen (blood) | comparison only | optional |
+| Bryois 2022 single-nucleus eQTLs (Zenodo 6104982, CC-BY) | cell type driving each gene | downloaded (3.9 GB, md5 OK); no SE column (derive from p); alleles in `snp_pos.txt.gz` |
+| eQTLGen (blood) | comparison only | optional; full cis file downloaded (Z only, GRCh37); allele-frequency file still needed for beta / SE (command in download_notes.md) |
 
 Own cis-eQTLs (phase 2) are not needed to start: they would largely duplicate MetaBrain. They add
 age- / disease-dependent eQTLs, LBP (living tissue) and region-specific validation.
@@ -170,6 +171,10 @@ age- / disease-dependent eQTLs, LBP (living tissue) and region-specific validati
 - Aim 5 outcomes (2026-12-09): Ying's eight ageing traits decide damaging vs adaptive; brain / disease
   GWAS test relevance; biomarkers (epigenetic age, telomeres) only annotate. Parkinson's: public
   Nalls 2019 (no 23andMe application).
+- Cognitive outcomes (2026-12-14): keep intelligence (Savage 2018) as brain functional performance
+  and add cognitive decline (Schoeler 2025); both coded so that + = worse (lower intelligence,
+  more decline). The age direction comes from the age-trend arm, not from the outcome. Shi 2024
+  (MMSE progression within AD, N≈2,200, conference abstract) not used: too small, collider bias.
 
 ## Conventions
 - **Git/GitHub is done manually by the user**: Claude does not commit, push, pull, merge or open PRs;
