@@ -1,6 +1,6 @@
 # Project status: brain clock age-acceleration GWAS
 
-_Last updated: 2026-12-08 (aims / phases only; the "Where we are" table below is still from 2026-11-17)._ Short, living summary of where the project stands.
+_Last updated: 2026-12-16 (aims / phases, aim 5 data; the "Where we are" table below is still from 2026-11-17)._ Short, living summary of where the project stands.
 Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.md).
 
 ## Goal
@@ -30,6 +30,21 @@ brain region; plus disease associations of (regional) acceleration.
    genes? Build damaging and adaptive clocks and test them against disease status, stage and region.
    MR directly on the gap is not possible (no strong instruments for the gap; gap as outcome of its
    own clock genes is circular).
+   **Extension (agreed 2026-12-16): drug validation on LINCS**, as in the brain clock paper
+   (NPC and neuron signatures only). Readouts: the two trained clocks (damaging, adaptive) for
+   predicted-age shifts, plus four signed gene-set scores without training (damaging-up,
+   damaging-down, adaptive-up, adaptive-down; CMap-style reversal / push), because four separately
+   trained clocks on small gene sets may predict age poorly. Hypothesis: DrugAge lifespan-extending
+   compounds uncouple the two: damaging age down, adaptive age up or unchanged (adaptive genes are
+   protective responses that pro-longevity drugs may enhance, e.g. stress / maintenance
+   programmes), and the opposite pattern depleted. Adaptive shifts tested two-sided; primary
+   per-compound statistic: damaging shift − adaptive shift (the full clock would partly cancel
+   them). Enrichment against matched
+   backgrounds (full clock, random gene sets of the same size, adjusted for signature strength /
+   TAS and number of signatures), since well-studied compounds have stronger signatures. DEG
+   overlap with each gene class for interpretation. First step: check how many damaging / adaptive
+   genes are L1000 landmark or well-inferred genes. NPC / neuron DEGs still to compute (the
+   metabognn limma pipeline has other cell lines only; reuse it). After the classification.
 
 ### Phases (2026-12-08)
 | Phase | Content | Needs | Collaborator |
@@ -78,6 +93,10 @@ Downloads live on scratch: `/scratch/users/gsantamaria/test_large_files/gwas_clo
 Record md5s there and check files with `gzip -t` / `unzip -t`.
 
 **Outcome GWAS: core ageing traits (Ying et al. 2024 set; decide damaging vs adaptive)**. All GRCh37.
+Sign convention for all outcomes: + = worse ageing; `flip` per trait in `scripts/mr/outcomes.tsv`
+(written by `scripts/mr/00_outcome_spec.R`, which also checks the APOE e4 direction in every file).
+All 30 outcomes standardised to GRCh38 (2026-12-16; `scripts/mr/01_standardise_outcomes.R`, files in
+`gwas_clock/mr/outcomes_grch38/`, per-trait summaries in `results/mr/standardise/`); PD and intelligence need the fixes below.
 
 | Trait | Source | Status | Notes |
 |---|---|---|---|
@@ -85,9 +104,9 @@ Record md5s there and check files with `gzip -t` / `unzip -t`.
 | Healthy ageing (multivariate) | Timmers 2020, DataShare 10283/3599 | downloaded | `beta1/se/p`; also has univariate healthspan/lifespan/longevity columns (SNP intersection only) |
 | Parental lifespan | Timmers 2019, DataShare 10.7488/ds/2463 (`DS_10283_3209.zip`) | downloaded | −logHR (positive = longer life) |
 | Longevity (90th pct) | Deelen 2019, GWAS Catalog GCST008598 | downloaded | logOR; 99th pct (GCST008599) optional sensitivity |
-| Healthspan | Zenin 2019, Zenodo 1302861 | downloaded | −logHR |
-| Frailty index | Atkins 2021, figshare 10.6084/m9.figshare.9204998.v3 | downloaded | higher = frailer (flip) |
-| Self-rated health | Neale lab UKB round 2, field 2178 (+ `variants.tsv.bgz`) | downloaded | 1 = excellent … 4 = poor (flip); no rsIDs in main file |
+| Healthspan | Zenin 2019, Zenodo 1302861 | downloaded | logHR, + = shorter healthspan (checked 2026-12-15 with APOE e4 and the Timmers 2020 file; not −logHR as noted before) |
+| Frailty index | Atkins 2021, figshare 10.6084/m9.figshare.9204998.v3 | downloaded | higher = frailer |
+| Self-rated health | Neale lab UKB round 2, field 2178 (+ `variants.tsv.bgz`) | downloaded | 1 = excellent … 4 = poor (+ = worse); no rsIDs in main file |
 
 Rule: use the original single-study files for the single traits (full SNP coverage, own p / EAF / N);
 the combined files only for GIP1 and healthy ageing, and to cross-check harmonisation. One source per trait.
@@ -97,7 +116,7 @@ UKB-based outcomes overlap each other: agreement between them is not replication
 
 | Trait | Source | Status | Notes |
 |---|---|---|---|
-| Epigenetic age acceleration (IEAA, EEAA) | Gibson 2019, DataShare 10.7488/ds/2631 | downloaded | IEAA preferred; higher = older (flip); check build/columns (no README) |
+| Epigenetic age acceleration (IEAA, EEAA) | Gibson 2019, DataShare 10.7488/ds/2631 | downloaded | IEAA preferred; higher = older; GRCh37; use `meta_*` columns (meta-analysis incl. GS), no N column |
 | Telomere length | Codd 2021 | not downloaded | ambiguous direction (CVD vs cancer); optional |
 | mLOY | Thompson 2019 | skip | male-only, blood clonal expansion |
 
@@ -107,12 +126,12 @@ UKB-based outcomes overlap each other: agreement between them is not replication
 |---|---|---|---|
 | MRI brain age gap | Jawinski 2025, Zenodo 14826943 | downloaded | `full.eur.{gwm,gm,wm}` (N≈54,900) + `pgsweights.gwm` (SBayesRC, for a brain-age PGS in our controls); skip discov / replic / multi; positive = older brain |
 | Alzheimer's | Bellenguez 2022, GWAS Catalog GCST90027158 (stage I; 39,106 cases + 46,828 proxy cases + 401,577 controls) | downloaded | GRCh38 with rsIDs (no liftover); proxy cases shrink ORs; filter low `n_cases`; exclude / flag APOE region (chr19 ~44–46 Mb) |
-| Parkinson's | Nalls 2019, GWAS Catalog GCST009325 (original GRCh37 + harmonised GRCh38 with rsIDs) | downloaded | public version without 23andMe (N = 482,730) is enough (decided 2026-12-09); the IPDGC link (pdgenetics.org) is dead, domain now a spam site: don't use; filter low `N_cases` SNPs; newer GP2 / FinnGen meta-analyses if PD becomes central |
+| Parkinson's | Nalls 2019, GWAS Catalog GCST009325 (original GRCh37 + harmonised GRCh38 with rsIDs) | downloaded | **to fix (2026-12-16): median N per SNP ≈ 11.5k of 482k (λGC 0.90): add an N filter (e.g. N ≥ 50% of max) to the spec and rerun**; public version without 23andMe (N = 482,730) is enough (decided 2026-12-09); the IPDGC link (pdgenetics.org) is dead, domain now a spam site: don't use; filter low `N_cases` SNPs; newer GP2 / FinnGen meta-analyses if PD becomes central |
 | Lewy body dementia | Chia 2021, GWAS Catalog GCST90001390 (2,591 cases, 4,027 controls) | downloaded 2026-12-14 (md5 OK) | GRCh38; many variants lack rsIDs in the original (harmonised file adds them); small: wide CIs |
 | ALS | van Rheenen 2021, GWAS Catalog GCST90027164 (EUR only; 27,205 cases, 110,881 controls) | downloaded 2026-12-14 (md5 OK) | GRCh37 with rsIDs; `N_effective` per SNP |
 | Stroke | GIGASTROKE, Mishra 2022, GWAS Catalog GCST90104539 (any), GCST90104540 (ischaemic), GCST90104543 (small vessel), EUR | downloaded 2026-12-14 (md5 OK) | GRCh37 without rsIDs (harmonised files add rsIDs, GRCh38); effect allele = risk allele; small vessel closest to brain |
-| Cognition | Savage 2018, GWAS Catalog GCST006250 (intelligence, N = 269,867) | downloaded 2026-12-14 (md5 OK) | GRCh37 with rsIDs; standardised beta from Z |
-| Cognitive decline | Schoeler 2025, GWAS Catalog GCST90565846 (UKB global cognitive decline, log-difference score, N = 103,938; baseline 836, per-test 848–852 optional) | downloaded 2026-12-14 (md5 OK) | original GRCh37 without rsIDs (harmonised GRCh38 + rsIDs); REGENIE; check sign of "decline" in the paper; low h², few loci: low power |
+| Cognition | Savage 2018, GWAS Catalog GCST006250 (intelligence, N = 269,867) | downloaded 2026-12-14 (md5 OK) | **to fix (2026-12-16): INFO ≥ 0.8 on `minINFO` (lowest INFO across cohorts) drops 23% of SNPs incl. APOE: lower to 0.6 / no INFO filter for this file and rerun**; GRCh37 with rsIDs; standardised beta from Z |
+| Cognitive decline | Schoeler 2025, GWAS Catalog GCST90565846 (UKB global cognitive decline, log-difference score, N = 103,938; baseline 836, per-test 848–852 optional) | downloaded 2026-12-14 (md5 OK) | original GRCh37 without rsIDs (harmonised GRCh38 + rsIDs); REGENIE; + = more decline (checked 2026-12-15: Methods + APOE e4); physical decline GCST90565847 (grip, FEV1, height; N 72,220) downloaded 2026-12-15 (md5 OK); low h², few loci: low power |
 | Brain imaging (volumes, WMH) | UKB BIG40, Smith 2021, GWAS Catalog GCST90002426–GCST90006360 (one per IDP; discovery N≈21k) | downloaded 2026-12-14 (md5 OK) | BIG40 server 403 (Dec 2026): use the Catalog; chosen: WMH 3862, grey 2430, brain 2434, hippocampus L/R 2444/2445, lateral ventricles L/R 2616/2633; GRCh37, no EAF |
 
 **Exposure: brain cis-eQTLs (full summary statistics needed, not only top hits)**

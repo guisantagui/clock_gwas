@@ -180,6 +180,7 @@ dependencies:
   - python_abi=3.15=9_cp315
   - pyyaml=6.0.3=py315h4aa9e2b_4
   - r-abind=1.4_8=r44hc72bb7e_1
+  - r-argparser=0.7.3=r44hc72bb7e_0
   - r-arrangements=1.1.10=r44hb5bd84e_0
   - r-arrow=20.0.0=r44hecca717_1
   - r-askpass=1.2.1=r44h54b55ab_1

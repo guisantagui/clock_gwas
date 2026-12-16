@@ -38,6 +38,7 @@ dependencies:
   - r-data.table
   - r-arrow
   - r-optparse
+  - r-argparser                          # command-line arguments (repo convention)
   - r-ggplot2
   - r-dplyr
   - r-tidyr
