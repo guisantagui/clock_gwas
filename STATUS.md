@@ -18,32 +18,37 @@ that list now and then; details live in the sections below and in `reports/`.
 2. [ ] Point `lbp.txt` (step 04) at the joint-genotyped BCF; rerun 04 + `make_sample_map.R` with
    `--gaps results/clock_cv_v4/individual_gaps.csv` (the current sample map, 2026-12-02, predates
    v4: NABEC has `has_gap` = 0 and `keep_nabec.txt` is empty).
-3. [ ] Merge the four cohorts; genotype QC; KING relatedness; ancestry PCs.
+3. [ ] Per-cohort genotype QC; light merge of common sites shared by all cohorts for KING
+   relatedness and ancestry PCs (the GWAS itself is per cohort + meta-analysis, see Decisions).
 4. [ ] Expression-prediction models for the phase 3 scores (see "Phase 3: genetically predicted
    damaging / adaptive scores"): decide average vs BLUP collapsing of regions, then per-gene
    elastic-net on cis-SNPs with CV. After 3 and the aim 5 classification.
 
 ### Next: aim 5 (MR, `scripts/mr/`)
-1. [ ] Outcome fixes: PD N filter (N ≥ ~50% of max), intelligence INFO filter on `minINFO`
-   (0.6 or none); rerun those two traits.
-2. [ ] Age-trend arm: per-gene age trend in v4 controls, per region, adjusted for cell
-   composition (deconvolution). Independent of the downloads: can run in parallel.
-3. [ ] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc).
-4. [ ] Exposure extraction per gene (instruments + ±500 kb window): MetaBrain first, then GTEx
-   v10, Bryois, eQTLGen (beta / SE from Z + allele frequencies).
-5. [ ] Pilot: GIP1 × MetaBrain cortex end to end (MR + coloc); fix thresholds (instrument p, F,
+1. [~] Age-trend arm (design: "Age-trend arm: design" under aim 5): pilot done, granular random
+   effects chosen (2026-12-16). Next: refine the non-monotonic flag (spline significant + linear
+   slope n.s., or opposite significant MK signs), then all genes × 15 folds + fold 0; deconvolution
+   (snRNA reference per region) for the adjusted version.
+2. [~] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc). NYGC 30× phased panel,
+   503 unrelated EUR, IDs `CHR:BP:REF:ALT`, MAF ≥ 0.01 (`scripts/mr/02a_/02b_ld_reference_*.sh`);
+   download 2026-12-16 (6 files corrupted by an interrupted session, deleted and re-fetched in tmux
+   session `ld_download`); build submitted automatically after the md5 check.
+3. [ ] Exposure extraction per gene (instruments + ±500 kb window): MetaBrain first, then GTEx
+   v10, Bryois, eQTLGen (beta / SE from Z + allele frequencies). All to GRCh38 `CHR:BP:REF:ALT`, REF
+   checked against the FASTA; eQTLGen is GRCh37 (lift with the same chain), Bryois build to check.
+4. [ ] Pilot: GIP1 × MetaBrain cortex end to end (MR + coloc); fix thresholds (instrument p, F,
    clumping r², coloc PP.H4, multiple testing).
-6. [ ] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
-7. [ ] Damaging and adaptive clocks (`--gene_universe`); test against disease status, stage, region.
-8. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
+5. [ ] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
+6. [ ] Damaging and adaptive clocks (`--gene_universe`); test against disease status, stage, region.
+7. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
    coverage check, readouts, DrugAge enrichment.
 
 ### Next: clock / GWAS phenotype
-1. [ ] Confirm the spline df of the residualisation: `03_collect_gaps.R` uses `ns(age, df = 4)`;
-   was the 3 vs 4 AIC comparison done? Then record it under "Decisions taken".
-2. [ ] REGENIE phenotype / covariate files (`gap_blup`, per-cohort INT, n_regions, 90+ indicator,
-   diagnosis); `scripts/gwas/prepare_inptus.sh` is still a stub. After the genotype merge / PCs.
-3. [ ] Sanity check: old global-SVA pipeline vs per-fold SVA case–control gaps.
+1. [ ] REGENIE phenotype / covariate files per cohort (`gap_blup`, INT within cohort, n_regions,
+   90+ indicator, diagnosis, PCs); `scripts/gwas/prepare_inptus.sh` is still a stub. After
+   genotype QC / PCs. Then per-cohort GWAS + fixed-effects meta-analysis (METAL / REGENIE),
+   heterogeneity check.
+2. [ ] Sanity check: old global-SVA pipeline vs per-fold SVA case–control gaps.
 
 ### Housekeeping
 - [ ] Clock v3 / v4 report in `reports/`; run record in `launch_cv.sh`.
@@ -57,7 +62,11 @@ that list now and then; details live in the sections below and in `reports/`.
 - [x] 2026-12-12 LBP gVCFs verified (493 samples). 2026-12-14 piece-wise joint genotyping validated.
 - [x] 2026-12-14 all outcome / exposure downloads complete; `mr` environment (`env/`).
 - [x] 2026-12-15 outcome spec + APOE e4 sign checks (`scripts/mr/00_outcome_spec.R`).
-- [x] 2026-12-16 30 outcomes standardised to GRCh38 (`scripts/mr/01_standardise_outcomes.R`).
+- [x] 2026-12-16 30 outcomes standardised to GRCh38 (`scripts/mr/01_standardise_outcomes.R`); PD (N filter) and
+  intelligence (INFO 0.6 on `minINFO`) rerun with per-trait filters.
+- [x] 2026-12-16 spline df checked (BIC → df 4, as in v4) + linear gaps added: `03_collect_gaps.R`,
+  `recompute_gaps.sh`; four individual gaps in `results/clock_cv_v4/gaps_2026-12-16/` (spline ones
+  identical to v4).
 - [x] AMP-AD MSBB metadata corrections applied (the old "Mayo corrections" item; confirmed 2026-12-16).
 
 ## Goal
@@ -102,6 +111,60 @@ brain region; plus disease associations of (regional) acceleration.
    overlap with each gene class for interpretation. First step: check how many damaging / adaptive
    genes are L1000 landmark or well-inferred genes. NPC / neuron DEGs still to compute (the
    metabognn limma pipeline has other cell lines only; reuse it). After the classification.
+
+#### Age-trend arm: design (agreed 2026-12-16; `scripts/age_trend/`)
+The "age" half of the damaging / adaptive call: one model per gene (not the elastic-net coefficients:
+sparse, arbitrary among correlated genes, signs conditional on the other genes).
+- **Data:** exactly the clock's input per fold, rebuilt from each fold's `clock.rds` (its gene filter,
+  log2 + quantile normalisation to its target, its SVA projection; SVA fit with age protected).
+  Training controls only (age ≥ 20, not top-coded, RIN ≥ 6; cerebellum excluded), as for the clock.
+- **Model per gene** (ML, lme4): fixed `sex + substudy_batch` (+ cell proportions), random
+  `(1 | individual)` (≈ 3 regions per individual) plus regions, two options compared in the pilot:
+  - *granular:* `(1 + age_c | region)`: the v4 / paper regions (16 with training controls), random
+    intercept and age slope per region (per-region slopes = fixed + BLUP).
+  - *nested:* `(1 + age_c | macro_region) + (1 | macro_region:region)`: regions pulled towards their
+    macro-region (`macro_region` in `scripts/clock_cv/region_map.csv`, written by
+    `make_region_map.R`: frontal, cingulate, temporal_limbic, subcortical, substantia_nigra,
+    spinal_cord); age slopes at the macro level only. Idea: borrow across cohort-exclusive
+    regions so region and cohort separate better (the cohort–region layout is already connected
+    through frontal cortex / frontal pole / caudate / temporal cortex, so both are identifiable).
+  - Decide on the pilot (1,000 random genes, rep 1 fold 1; `pilot_compare.R`): share of genes with
+    a clearly non-zero macro-region variance, BIC, and agreement on the global age effect (slope
+    sign, t correlation, BH 5% calls). Keep granular unless nested is clearly better and changes calls.
+  - Caveat for either: cohort-exclusive regions are also age-window exclusive (GTEx-only regions
+    20–70; MSBB regions, PCC, temporal cortex 60–90), so their slopes are late-life, one-cohort
+    slopes. The global (fixed) age effect is primary; per-region slopes secondary, reported with
+    cohort and age range.
+- **Significance:** LRT of `ns(age, 4)` vs no age (4 df; df as BIC chose for the gap).
+  **Direction:** linear slope (`age_c`, per 10 years) from the same random-effect structure.
+- **Non-monotonic flag:** Mann–Kendall (Kendall's τ of covariate-residualised expression, averaged per
+  individual, vs age) separately below / above 50 years; flagged if both segments are significant
+  with opposite signs; supported by the spline shape (share of the fitted curve going against the
+  main direction, age of the extremum) and the spline-vs-linear LRT. Flagged genes are set aside
+  (or classified by their late-life slope; decide once we see how many).
+- **Cell composition:** unadjusted = primary (bulk eQTL exposures and the bulk clock include
+  composition shifts with age); adjusted (cell proportions as fixed covariates) = secondary, report
+  how many classifications change. Proportions by deconvolution with a **snRNA-seq reference per
+  region** (sn is fine: only proportions are needed); candidate reference: Siletti 2023 human
+  whole-brain atlas (dissections per region), SEA-AD for cortex; major types only. Label-free, so
+  run once on all samples.
+- **Leakage rule:** the trends that select genes for the CV damaging / adaptive clocks are computed
+  in each fold's training controls only, and fold k's clock uses only fold k's classification (no
+  averaging across folds for this: every sample is in training in the other folds). The **full fit
+  (fold 0, all controls)** gives the reported classification (biology, LINCS, phase 3 weights);
+  report the stability of each gene's class across the 15 fold-wise fits.
+- If the pilot favours nested, the v4 gap BLUP could be recomputed with the same structure (later).
+- **Pilot result (2026-12-16, job 16840601; `results/age_trend/pilot/pilot_comparison.txt`):** 1,000
+  random genes, rep 1 fold 1 (2,637 samples, 837 individuals, 18 regions / 8 macro regions in training).
+  BIC favours granular in 87% of genes (nested in 4%; median ΔBIC +7.3 for nested); nested is singular
+  more often (73% vs 55%; singular = a region slope variance at ~0, harmless for the fixed effect).
+  Global age effect agrees: slope t r = 0.97, sign concordance 99.6% among significant genes; BH 5%
+  calls: granular 233, nested 176 (166 shared; nested has larger SEs from the 8-level macro slope).
+  Direction: Mann–Kendall sign = slope sign in 99.5% of significant genes. Non-monotonic: 31 / 233
+  significant genes have a non-significant linear slope (28 of them curved by the spline shape), the
+  MK segment flag catches only 5 (break at 50) → flag rule to refine. Cost: ~0.5 s / gene (granular),
+  ~15–20 min per fold for all genes on 32 cores. **Decided (2026-12-16): granular** `(1 | individual) +
+  (1 + age_c | region)`; nested not pursued (worse BIC, more singular, fewer discoveries, same directions).
 
 ### Phases (2026-12-08)
 | Phase | Content | Needs | Collaborator |
@@ -177,7 +240,7 @@ Record md5s there and check files with `gzip -t` / `unzip -t`.
 Sign convention for all outcomes: + = worse ageing; `flip` per trait in `scripts/mr/outcomes.tsv`
 (written by `scripts/mr/00_outcome_spec.R`, which also checks the APOE e4 direction in every file).
 All 30 outcomes standardised to GRCh38 (2026-12-16; `scripts/mr/01_standardise_outcomes.R`, files in
-`gwas_clock/mr/outcomes_grch38/`, per-trait summaries in `results/mr/standardise/`); PD and intelligence need the fixes below.
+`gwas_clock/mr/outcomes_grch38/`, per-trait summaries in `results/mr/standardise/`); PD and intelligence rerun 2026-12-16 with per-trait filters (`n_min_frac`, `info_min` in the spec).
 
 | Trait | Source | Status | Notes |
 |---|---|---|---|
@@ -207,11 +270,11 @@ UKB-based outcomes overlap each other: agreement between them is not replication
 |---|---|---|---|
 | MRI brain age gap | Jawinski 2025, Zenodo 14826943 | downloaded | `full.eur.{gwm,gm,wm}` (N≈54,900) + `pgsweights.gwm` (SBayesRC, for a brain-age PGS in our controls); skip discov / replic / multi; positive = older brain |
 | Alzheimer's | Bellenguez 2022, GWAS Catalog GCST90027158 (stage I; 39,106 cases + 46,828 proxy cases + 401,577 controls) | downloaded | GRCh38 with rsIDs (no liftover); proxy cases shrink ORs; filter low `n_cases`; exclude / flag APOE region (chr19 ~44–46 Mb) |
-| Parkinson's | Nalls 2019, GWAS Catalog GCST009325 (original GRCh37 + harmonised GRCh38 with rsIDs) | downloaded | **to fix (2026-12-16): median N per SNP ≈ 11.5k of 482k (λGC 0.90): add an N filter (e.g. N ≥ 50% of max) to the spec and rerun**; public version without 23andMe (N = 482,730) is enough (decided 2026-12-09); the IPDGC link (pdgenetics.org) is dead, domain now a spam site: don't use; filter low `N_cases` SNPs; newer GP2 / FinnGen meta-analyses if PD becomes central |
+| Parkinson's | Nalls 2019, GWAS Catalog GCST009325 (original GRCh37 + harmonised GRCh38 with rsIDs) | downloaded | per-SNP N is bimodal (58% of SNPs from only a few small studies, N ≤ ~12k, λGC 0.81): filtered to N ≥ 50% of max (`n_min_frac` 0.5, 2026-12-16): 7.26 M SNPs, median N 469k, λGC 1.07, 3,348 GW hits; public version without 23andMe (N = 482,730) is enough (decided 2026-12-09); the IPDGC link (pdgenetics.org) is dead, domain now a spam site: don't use; filter low `N_cases` SNPs; newer GP2 / FinnGen meta-analyses if PD becomes central |
 | Lewy body dementia | Chia 2021, GWAS Catalog GCST90001390 (2,591 cases, 4,027 controls) | downloaded 2026-12-14 (md5 OK) | GRCh38; many variants lack rsIDs in the original (harmonised file adds them); small: wide CIs |
 | ALS | van Rheenen 2021, GWAS Catalog GCST90027164 (EUR only; 27,205 cases, 110,881 controls) | downloaded 2026-12-14 (md5 OK) | GRCh37 with rsIDs; `N_effective` per SNP |
 | Stroke | GIGASTROKE, Mishra 2022, GWAS Catalog GCST90104539 (any), GCST90104540 (ischaemic), GCST90104543 (small vessel), EUR | downloaded 2026-12-14 (md5 OK) | GRCh37 without rsIDs (harmonised files add rsIDs, GRCh38); effect allele = risk allele; small vessel closest to brain |
-| Cognition | Savage 2018, GWAS Catalog GCST006250 (intelligence, N = 269,867) | downloaded 2026-12-14 (md5 OK) | **to fix (2026-12-16): INFO ≥ 0.8 on `minINFO` (lowest INFO across cohorts) drops 23% of SNPs incl. APOE: lower to 0.6 / no INFO filter for this file and rerun**; GRCh37 with rsIDs; standardised beta from Z |
+| Cognition | Savage 2018, GWAS Catalog GCST006250 (intelligence, N = 269,867) | downloaded 2026-12-14 (md5 OK) | `minINFO` = lowest INFO across cohorts, authors already filtered at 0.6: `info_min` 0.6 for this file (2026-12-16; 0.8 dropped 23% incl. APOE): 9.27 M SNPs, λGC 1.46, APOE e4 → lower intelligence (z 2.2); GRCh37 with rsIDs; standardised beta from Z |
 | Cognitive decline | Schoeler 2025, GWAS Catalog GCST90565846 (UKB global cognitive decline, log-difference score, N = 103,938; baseline 836, per-test 848–852 optional) | downloaded 2026-12-14 (md5 OK) | original GRCh37 without rsIDs (harmonised GRCh38 + rsIDs); REGENIE; + = more decline (checked 2026-12-15: Methods + APOE e4); physical decline GCST90565847 (grip, FEV1, height; N 72,220) downloaded 2026-12-15 (md5 OK); low h², few loci: low power |
 | Brain imaging (volumes, WMH) | UKB BIG40, Smith 2021, GWAS Catalog GCST90002426–GCST90006360 (one per IDP; discovery N≈21k) | downloaded 2026-12-14 (md5 OK) | BIG40 server 403 (Dec 2026): use the Catalog; chosen: WMH 3862, grey 2430, brain 2434, hippocampus L/R 2444/2445, lateral ventricles L/R 2616/2633; GRCh37, no EAF |
 
@@ -234,9 +297,9 @@ age- / disease-dependent eQTLs, LBP (living tissue) and region-specific validati
 | Metadata / ID harmonisation | Done: duplicates and NABEC names (Nov 12); AMP-AD's MSBB metadata corrections (age, Braak, CERAD and other fields) applied | The November note said "Mayo": it was MSBB (confirmed by the user 2026-12-16) |
 | Clock cross-fitting (`scripts/clock_cv/`) | **v4** run 2026-12-08 (job 16602946; OOF controls MAE 4.71 y, r 0.897); `results/clock_cv_v4/` (`run_info.txt` records inputs + code md5) | v4 used `genotyped_individuals.txt` and the life table: NABEC (214) and top-coded (758) individuals now have gaps; 2,766 individuals with `gap_blup`, 2,463 of them genotyped. Report not written yet (v2: [2026-11-17 report](reports/2026-11-17_clock_cv_v2_all_genes.md)) |
 | Genotypes (`scripts/genotypes/`) | Inventory, AMP-AD liftover, GTEx / NABEC prep, sample map with all four cohorts (2026-12-02); LBP re-calling: gVCFs done (12-12), joint genotyping running | sample map must be rerun with v4 gaps (to-do) |
-| Merge / QC / KING / PCs | Not started | All four cohorts are WGS: merge + QC (no imputation needed, unless arrays are added) |
+| QC / KING / PCs | Not started | Per-cohort GWAS + meta-analysis (decided 2026-12-16): no full merge or imputation; light merge of shared common sites for KING / PCs only |
 | GWAS (REGENIE) | Not started | `scripts/gwas/prepare_inptus.sh` is a stub |
-| Aim 5 (MR, `scripts/mr/`) | All outcome and exposure data downloaded; `mr` env; outcome spec; 30 outcomes standardised to GRCh38 | next: PD / intelligence fixes, age-trend arm, LD reference, exposures (to-do) |
+| Aim 5 (MR, `scripts/mr/`) | All outcome and exposure data downloaded; `mr` env; outcome spec; 30 outcomes standardised to GRCh38 | next: LD reference (running), age-trend arm, exposures (to-do) |
 
 Resolved since the November status (blocking issues for v3, all handled in v4): NABEC out-of-fold
 gaps (`GENOTYPED` passed), top-coded individuals' gaps (`--life_table`), NABEC added to the sample
@@ -249,7 +312,18 @@ map. LBP samples with missing ages (274 in November): none left in `sample_metad
 - Preprocessing (gene filter, QN, SmartSVA with `mod = ~age + region`) fit on training controls per
   outer fold; held-out samples projected without their ages.
 - Gene universe = all genes (not LINCS).
-- Residualisation `predicted_age ~ ns(age) + substudy_batch + region + outer fold`, fit on OOF controls.
+- Residualisation `predicted_age ~ ns(age, df = 4) + substudy_batch + region + outer fold`, fit on OOF
+  controls. df chosen by BIC over 1–8 (2026-12-16, `residualisation_spline_df.csv`): BIC picks 4,
+  AIC 5 (ΔAIC 2.9; gaps r 0.998), BIC preferred because an individual's regional samples are not
+  independent. Linear rejected (ΔAIC 70): it leaves an age bias in control gaps (≤30 y −1.7 y,
+  60–75 y −0.6 y vs ≈0 with the spline). Linear versions (`_lin`) still written for comparison;
+  the four individual gaps correlate r 0.96–0.99.
+- Genotype analysis (2026-12-16): GWAS **per cohort, then meta-analysis**, not a merged callset:
+  the four WGS callsets come from different pipelines (calling artefacts would correlate with
+  cohort, which is confounded with diagnosis and age); per-cohort PCs / covariates, ancestry-
+  specific where needed; a collaborator cohort can join as another study. Shared common sites are
+  merged only for KING and joint PCs. No TOPMed imputation (all cohorts WGS; data-use agreements
+  may not allow uploading).
 - GWAS phenotype: `gap_blup` (from `gap_resid ~ region + (1 | individual)`), inverse-normal within cohort,
   n_regions covariate; `gap_mean` as sensitivity.
 - 90+: excluded from training labels; gap from sex-specific life-table expectation (90+ = 94.81 F /

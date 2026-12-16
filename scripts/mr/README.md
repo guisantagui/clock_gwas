@@ -59,11 +59,37 @@ Per-trait summary (rows in / out, genome-wide hits, λGC, APOE e4 effect in the 
 MungeSumstats logs of dropped SNPs: `results/mr/standardise/`. Tasks whose output exists are
 skipped; `--export=ALL,FORCE=1` redoes them. Memory: ~53 GB for 9 M rows (160 GB requested).
 
+### Step 2: LD reference (1000 Genomes EUR, GRCh38)
+
+```bash
+# access node (internet), ~35 GB, ~1.5 h with 6 parallel connections; md5-checked
+tmux new-session -d -s ld_download \
+    "SUBMIT=1 bash scripts/mr/02a_ld_reference_download.sh 2>&1 | tee logs/mr/ld_reference_download.log"
+# (tmux: survives the end of the session; tmux attach -t ld_download to watch)
+# files that fail the md5 check must be deleted before rerunning (wget -c would resume them)
+# SUBMIT=1 submits the build below itself after the md5 check; by hand:
+mkdir -p logs/mr/ld_reference
+j=$(sbatch --parsable --array=1-22 scripts/mr/02b_ld_reference_build.sh)
+sbatch --dependency=afterok:$j --export=ALL,MERGE=1 scripts/mr/02b_ld_reference_build.sh
+```
+
+Source: NYGC 30× high-coverage 1000 Genomes phased panel (Byrska-Bishop et al. 2022, *Cell*),
+natively GRCh38, chr1–22. Samples: the 503 unrelated EUR samples of the 2504 phase 3 set (CEU 99,
+FIN 99, GBR 91, IBS 107, TSI 107); the 698 related samples are dropped. Variants: biallelic SNVs and
+indels (multi-allelic sites split, SVs dropped, alleles ≤ 50 bp, REF checked against the GRCh38
+FASTA), EUR MAF ≥ 0.01, duplicates removed. **Variant ID = `CHR:BP:REF:ALT`** (no `chr` prefix), i.e.
+`CHR:BP:A1:A2` of the standardised sumstats, so outcomes and exposures are matched to the panel by
+position and alleles, not rsID. Output in
+`/scratch/users/gsantamaria/test_large_files/gwas_clock/mr/reference/1kg_grch38/EUR/`:
+`chrN.{bed,bim,fam,afreq}` (per-chromosome, for coloc / LD matrices of a cis window),
+`all.{bed,bim,fam}` (genome-wide, for `plink --clump` / `ieugwasr::ld_clump`), `samples.txt`,
+`variant_counts.tsv`. `SUPERPOP=AFR` etc. builds another ancestry the same way; `MAF=` changes the
+threshold. Autosomes only (chrX not used for cis-eQTL MR).
+
 ### Next (not written yet)
 
-1. LD reference (1000 Genomes EUR, GRCh38, plink) for clumping and coloc.
-2. Exposure extraction per gene (MetaBrain, GTEx v10, Bryois, eQTLGen).
-3. MR (Wald / IVW, SMR + HEIDI), colocalisation, classification.
+1. Exposure extraction per gene (MetaBrain, GTEx v10, Bryois, eQTLGen).
+2. MR (Wald / IVW, SMR + HEIDI), colocalisation, classification.
 
 ## Scripts
 
@@ -72,3 +98,5 @@ skipped; `--export=ALL,FORCE=1` redoes them. Memory: ~53 GB for 9 M rows (160 GB
 | `00_outcome_spec.R` / `.sh` | outcome spec table + file / APOE checks |
 | `outcomes.tsv` | written by `00_outcome_spec.R`; read by the later steps |
 | `01_standardise_outcomes.R` / `.sh` | one outcome → GRCh38 project format (SLURM array over the spec) |
+| `02a_ld_reference_download.sh` | download the 1000 Genomes GRCh38 phased panel (access node) |
+| `02b_ld_reference_build.sh` | plink LD reference per chromosome + merged (SLURM array, `MERGE=1`) |

@@ -195,9 +195,11 @@ Concatenates each chromosome's blocks in order, keeps PASS biallelic SNVs and ap
 ## Next (not written yet)
 
 Per-cohort variant QC (`MAX_MISSING`, `MIN_MAF`, `HWE_P` in `config.sh`) and sample QC (call rate,
-heterozygosity, sex check, contamination), merge of the cohorts (only sites genotyped in all
-cohorts, or imputation to a common panel), KING relatedness (duplicates across cohorts -> one per
-individual; `--related` folds in the clock), ancestry PCs, then REGENIE inputs.
+heterozygosity, sex check, contamination). Plan (2026-12-16): **GWAS per cohort, then
+meta-analysis** (each cohort in its own callset, own PCs / covariates, ancestry-specific where
+needed), so no full merge or imputation. A light merge of common high-quality sites shared by all
+cohorts only for KING relatedness (duplicates across cohorts -> one per individual; `--related`
+folds in the clock) and joint ancestry PCs. Then REGENIE inputs per cohort.
 
 ## Script index
 

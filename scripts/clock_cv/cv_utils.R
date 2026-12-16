@@ -77,6 +77,8 @@ load_metadata <- function(samp_f, ind_f, region_map_f, genotyped_f = NA) {
                 stop("Tissues missing from ", region_map_f, ": ",
                      paste(unique(s$tissue[is.na(s$region)]), collapse = ", "))
         }
+        # macro_region (make_region_map.R, 2026-12-16): used by the age-trend models
+        if ("macro_region" %in% names(rmap)) s$macro_region <- rmap$macro_region[match(s$tissue, rmap$tissue)]
 
         m <- match(s$individualID, i$individualID)
         if (!is.na(genotyped_f)) {

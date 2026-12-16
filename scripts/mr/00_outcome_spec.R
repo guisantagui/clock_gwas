@@ -58,6 +58,9 @@ args <- parse_args(p)
 #   n_cases / n_controls: column name or number (binary traits)
 #   p_log10   TRUE if the p column holds -log10(p)
 #   info      imputation INFO column, if any
+#   info_min  INFO threshold for this trait (default: --info_min of 01_standardise, 0.8)
+#   n_min_frac  keep SNPs with N >= n_min_frac * max(N) (meta-analyses where many SNPs come
+#             from only a few studies)
 #   filter    R expression on the raw columns, rows kept where TRUE
 #   special   non-standard reading, handled in 01_standardise_outcomes.R:
 #             neale = join variants.tsv.bgz on `variant`; beta is for `alt`
@@ -66,7 +69,7 @@ args <- parse_args(p)
 blank <- list(id = NA, trait = NA, role = NA, file = NA, zip_member = NA, build = NA,
               snp = NA, chr = NA, pos = NA, ea = NA, oa = NA, eaf = NA, beta = NA, se = NA,
               p = NA, p_log10 = FALSE, n = NA, n_fixed = NA, n_cases = NA, n_controls = NA,
-              info = NA, filter = NA, special = NA, scale = NA, raw_direction = NA, flip = NA,
+              info = NA, info_min = NA, n_min_frac = NA, filter = NA, special = NA, scale = NA, raw_direction = NA, flip = NA,
               apoe_check = "+", source = NA, notes = NA)
 row <- function(...) {
         x <- modifyList(blank, list(...))
@@ -196,9 +199,10 @@ spec <- rbindlist(list(
             file = "intelligence_savage2018_GCST006250/SavageJansen_2018_intelligence_metaanalysis.txt.gz",
             build = "GRCh37", snp = "SNP", chr = "CHR", pos = "POS", ea = "A1", oa = "A2",
             eaf = "EAF_HRC", beta = "stdBeta", se = "SE", p = "P", n = "N_analyzed", info = "minINFO",
+            info_min = 0.6,
             scale = "SD (standardised beta from Z)", raw_direction = "+ = higher intelligence",
             flip = -1, source = "Savage 2018, GWAS Catalog GCST006250",
-            notes = "cognitive level, partly developmental (decision 2026-12-14); alleles lower case; EAF from HRC"),
+            notes = "cognitive level, partly developmental (decision 2026-12-14); alleles lower case; EAF from HRC; minINFO = lowest INFO across cohorts, already >= 0.6 in the file (authors' filter): 0.8 would drop 23% incl. APOE rs429358 (0.74)"),
         gc(gc_harm, id = "cog_decline", trait = "Cognitive decline (global, log-difference)",
            role = "brain", build = "GRCh38", n = "n",
            file = "cogdecline_schoeler2025/GCST90565846/harmonised/GCST90565846.h.tsv.gz",
@@ -219,11 +223,11 @@ spec <- rbindlist(list(
            source = "Bellenguez 2022, GWAS Catalog GCST90027158 (stage I)",
            notes = "rs429358 / rs769449 / rs4420638 absent: APOE e4 is tagged by indel rs747519137; proxy cases; flag APOE region"),
         gc(gc_harm, id = "pd", trait = "Parkinson's disease", role = "disease", build = "GRCh38",
-           n_cases = "N_cases", n_controls = "N_controls",
+           n_cases = "N_cases", n_controls = "N_controls", n_min_frac = 0.5,
            file = "parkinsons_nalls2019_GCST009325/harmonised/GCST009325.h.tsv.gz",
            scale = "logOR", raw_direction = "+ = risk", flip = 1, apoe_check = "none",
            source = "Nalls 2019 (no 23andMe), GWAS Catalog GCST009325",
-           notes = "harmonised file (GRCh38, rsIDs); filter low N_cases"),
+           notes = "harmonised file (GRCh38, rsIDs); per-SNP N is bimodal: 42% of SNPs in (nearly) all studies (N ~ 469-483k, lambda 1.07), the rest in a few (median N ~ 3k, lambda 0.81): keep N >= 0.5 max"),
         row(id = "lbd", trait = "Lewy body dementia", role = "disease", build = "GRCh38",
             file = "lbd_chia2021_GCST90001390/harmonised/33589841-GCST90001390-EFO_0006792.h.tsv.gz",
             snp = "hm_rsid", chr = "hm_chrom", pos = "hm_pos", ea = "hm_effect_allele",

@@ -12,9 +12,12 @@
 #   everyone. A version without cohort/region terms is also given, so that     #
 #   samples from cohorts/regions without OOF controls (e.g. TBI cases) still   #
 #   get a gap.                                                                 #
-# * Age term: natural spline with df chosen by AIC (--spline_df auto: df 1..  #
+# * Age term: natural spline with df chosen by BIC (--spline_df auto: df 1..  #
 #   --spline_df_max, AIC / BIC averaged over repeats, table written to         #
-#   residualisation_spline_df.csv; df 1 = linear), AND a linear version.      #
+#   residualisation_spline_df.csv; df 1 = linear; --df_criterion AIC to use   #
+#   AIC instead), AND a linear version. BIC because samples of the same       #
+#   individual (regions) are not independent, which makes AIC overfit; on v4 #
+#   BIC picks df 4 and AIC df 5 (ties: gaps r 0.998).                          #
 #   Spline gaps keep the old names (gap_resid, gap_mean, gap_blup); linear     #
 #   ones end in _lin.                                                          #
 # * Individual level: mean residualised gap and random-effect BLUP (lme4:     #
@@ -50,6 +53,7 @@ p <- add_argument(p, "--resid_formula", help = "Residualisation model (fit on OO
                   default = "predicted_age ~ ns(age_used, df = DF) + substudy_batch + region")
 p <- add_argument(p, "--spline_df", help = "df of ns(age_used) (DF in --resid_formula): an integer, or auto (AIC).",
                   default = "auto")
+p <- add_argument(p, "--df_criterion", help = "AIC or BIC, for --spline_df auto.", default = "BIC")
 p <- add_argument(p, "--spline_df_max", help = "Largest df tried with --spline_df auto.", default = 8L, type = "integer")
 p <- add_argument(p, "--write_dir", help = "Output directory (default: --outdir).", default = NA)
 p <- add_argument(p, "--topcode_age_female", help = "Imputed age for top-coded females (e.g. life-table E[age | >= 90]).",
@@ -157,12 +161,15 @@ if (!grepl("DF", a$resid_formula, fixed = TRUE)) {
         }))
         ic$dAIC <- ic$AIC - min(ic$AIC)
         ic$dBIC <- ic$BIC - min(ic$BIC)
-        df_sel <- ic$df[which.min(ic$AIC)]
+        crit <- toupper(a$df_criterion)
+        if (!crit %in% c("AIC", "BIC")) stop("--df_criterion must be AIC or BIC")
+        df_sel <- ic$df[which.min(ic[[crit]])]
         write.csv(ic, file.path(wd, "residualisation_spline_df.csv"), row.names = FALSE)
         cat(sprintf("\nSpline df for the age term (df 1 = linear; AIC / BIC of the residualisation fit on OOF\ncontrols, mean over %d repeats; n = %d samples in repeat 1):\n",
                     length(reps), nrow(fit_set(rep_dr[[1]]))))
         print(ic, digits = 6, row.names = FALSE)
-        cat(sprintf("Chosen by AIC: df = %d (BIC would choose df = %d)\n", df_sel, ic$df[which.min(ic$BIC)]))
+        cat(sprintf("Chosen by %s: df = %d (AIC: df %d, BIC: df %d)\n", crit, df_sel,
+                    ic$df[which.min(ic$AIC)], ic$df[which.min(ic$BIC)]))
         f_spl <- mk(df_sel)
 } else {
         df_sel <- as.integer(a$spline_df)

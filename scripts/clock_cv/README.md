@@ -8,7 +8,9 @@ Inputs (from `scripts/parse_counts/parse_counts.R` and the HPC notebook):
 - `results/counts_parsed/sample_metadata_merged.csv`: aligned sample metadata
 - `results/counts_parsed/individual_metadata_merged_rnaseq_filt.csv`: `has_WGS` / `has_snpArray`
 - `../brain_clock/data/LINCS/lincs_genes.txt`: gene universe (`--gene_universe all` uses every gene)
-- `region_map.csv` (here): tissue label → harmonised region (edit as needed)
+- `region_map.csv` (here): tissue label → harmonised region → `macro_region`; written by
+  `make_region_map.R` (edit the tables there and rerun; it stops if the tissue → region part
+  changes vs the existing file unless `--force`)
 
 ## Design
 | role | who | in training | gets OOF gap |
@@ -47,15 +49,23 @@ Rscript scripts/clock_cv/02_run_fold.R --rep 1 --fold 1 --cores 4   # repeat for
 bash scripts/life_tables/get_us_life_tables.sh          # US life tables (CDC/NCHS) -> data/life_tables/
 Rscript scripts/clock_cv/03_collect_gaps.R --life_table data/life_tables/us_life_tables_e89_e90.csv
 ```
+Recompute only the gaps of an existing run (no refitting), into a separate folder:
+```bash
+sbatch --export=ALL,OUTDIR=results/clock_cv_v4,WRITE_DIR=results/clock_cv_v4/gaps_2026-12-16 \
+       scripts/clock_cv/recompute_gaps.sh
+```
 For a quick check, add `--debug_n_genes 600 --debug_n_train 300 --n_sv 3 --outdir results/clock_cv_debug` to 02.
 
 ## Outputs (`results/clock_cv/`)
 - `folds.csv`, `folds_summary.txt`: fold assignment, counts by role/fold, 90+ among genotyped, genotyped N per region
 - `rep<r>/fold<k>/`: `predictions.csv`, `coefficients.csv`, `tuning.csv`, `clock.rds`, `log.txt`
 - `sample_gaps.csv`: OOF predicted age (mean over repeats), `gap_raw`, `gap_resid`
-  (`predicted_age ~ ns(age, 4) + substudy_batch + region + outer fold`, fit on OOF controls per repeat, then averaged over repeats), `gap_resid_ageonly`,
+  (`predicted_age ~ ns(age, df) + substudy_batch + region + outer fold`, fit on OOF controls per repeat, then averaged over repeats; df chosen by BIC over 1–8, df 4 on v4),
+  `gap_resid_ageonly`, and linear-age versions `gap_resid_lin`, `gap_resid_ageonly_lin`,
   `gap_ind_mean`, `gap_regional_dev` (sample gap − individual mean; individuals with ≥ 2 regions)
-- `individual_gaps.csv`: mean gap, and BLUP from `gap_resid ~ region + (1 | individual)` if `lme4` is installed
+- `individual_gaps.csv`: four individual gaps: mean (`gap_mean`, `gap_mean_lin`) and BLUP from
+  `gap ~ region + (1 | individual)` (`gap_blup`, `gap_blup_lin`; needs `lme4`), spline and linear
+- `residualisation_spline_df.csv` (AIC / BIC per df), `gap_metric_correlations.csv` (the four gaps)
 - `oof_performance_controls.csv`, `gap_by_substudy_diagnosis.csv`
 
 Top-coded ages ("90+", "89+") get floor + e(floor) from the US life tables by sex, averaged over

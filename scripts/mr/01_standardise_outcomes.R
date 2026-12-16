@@ -10,8 +10,9 @@
 #   - alleles checked against the reference genome; A1 = reference, A2 =     #
 #     alternative; BETA and FRQ re-signed when the effect allele was the     #
 #     reference                                                               #
-#   - drops: SNPs not on the reference, duplicates, INFO < 0.8, N outliers    #
-#     (> 5 SD from mean N), chrX/Y/MT                                         #
+#   - drops: SNPs not on the reference, duplicates, INFO < 0.8 (or the spec's #
+#     info_min), N outliers (> 5 SD from mean N), N < n_min_frac x max(N)    #
+#     where the spec sets it, chrX/Y/MT                                       #
 #   - keeps: strand-ambiguous SNPs (flagged at harmonisation) and SNPs that  #
 #     are multi-allelic in dbSNP (bi_allelic_filter = FALSE: dbSNP lists a   #
 #     third allele for many common SNPs)                                      #
@@ -104,6 +105,12 @@ dt[, N := if (has(s$n)) as.numeric(raw[[s$n]]) else if (has(s$n_fixed)) num(s$n_
 if (all(is.na(dt$N))) dt[, N := NULL]
 if (all(is.na(dt$FRQ))) dt[, FRQ := NULL]
 dt[, CHR := sub("^chr", "", CHR)]
+if (has(s$n_min_frac) && "N" %in% names(dt)) {
+        nmin <- num(s$n_min_frac) * max(dt$N, na.rm = TRUE)
+        n0 <- nrow(dt)
+        dt <- dt[!is.na(N) & N >= nmin]
+        message(sprintf("N >= %s x max(N) (%.0f): %d of %d rows kept", s$n_min_frac, nmin, nrow(dt), n0))
+}
 rm(raw); invisible(gc())
 message("mapped: ", nrow(dt), " rows; columns ", paste(names(dt), collapse = " "))
 
@@ -118,7 +125,7 @@ res <- format_sumstats(
         path = dt, ref_genome = s$build,
         convert_ref_genome = if (s$build == "GRCh37") "GRCh38" else NULL,
         chain_source = "ucsc", local_chain = if (s$build == "GRCh37") args$chain else NULL,
-        dbSNP = 155, INFO_filter = if ("INFO" %in% names(dt)) args$info_min else 0,
+        dbSNP = 155, INFO_filter = if (!"INFO" %in% names(dt)) 0 else if (has(s$info_min)) num(s$info_min) else args$info_min,
         infer_eff_direction = FALSE, frq_is_maf = FALSE, strand_ambig_filter = FALSE,
         bi_allelic_filter = FALSE, flip_frq_as_biallelic = TRUE, N_dropNA = FALSE,
         drop_na_cols = c("SNP", "CHR", "BP", "A1", "A2", "BETA", "SE", "P"),
