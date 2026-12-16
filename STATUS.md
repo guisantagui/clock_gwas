@@ -19,6 +19,9 @@ that list now and then; details live in the sections below and in `reports/`.
    `--gaps results/clock_cv_v4/individual_gaps.csv` (the current sample map, 2026-12-02, predates
    v4: NABEC has `has_gap` = 0 and `keep_nabec.txt` is empty).
 3. [ ] Merge the four cohorts; genotype QC; KING relatedness; ancestry PCs.
+4. [ ] Expression-prediction models for the phase 3 scores (see "Phase 3: genetically predicted
+   damaging / adaptive scores"): decide average vs BLUP collapsing of regions, then per-gene
+   elastic-net on cis-SNPs with CV. After 3 and the aim 5 classification.
 
 ### Next: aim 5 (MR, `scripts/mr/`)
 1. [ ] Outcome fixes: PD N filter (N ≥ ~50% of max), intelligence INFO filter on `minINFO`
@@ -106,6 +109,30 @@ brain region; plus disease associations of (regional) acceleration.
 | 1. Expression story (can start now) | Aim 5 + regional acceleration × disease / stage | clock v4, public eQTL + GWAS summary stats; no paired genotypes needed | no |
 | 2. Genomics | Own cis-eQTLs per region, age- and disease-dependent eQTLs; external neurodegeneration PRSs vs gap **in controls only** (avoids circularity, ~810 genotyped controls; also vs Braak/CERAD in controls); gap GWAS | merged WGS (LBP calling, QC, KING, PCs) | no |
 | 3. Replication | Send score weights (gap PRS and/or genetically predicted damaging / adaptive clocks); collaborator computes them on their genotype-only cohort and tests clinical outcomes | phases 1–2 | yes: contact during phase 2 (only weights are exchanged, no data) |
+
+#### Phase 3: genetically predicted damaging / adaptive scores (agreed 2026-12-16)
+How the collaborator computes the aim 5 classes from genotypes alone (only weights are exchanged):
+1. **Predict each class gene's expression from cis-SNPs**: Ê_g = Σ_s w_{s,g} · SNP_s. Weights, in
+   order of preference: (a) our own elastic-net models per gene on cis-SNPs, PredictDB-style, with
+   cross-validation; keep genes with decent performance (e.g. CV r² > 0.01 and significant);
+   (b) PredictDB GTEx brain models; (c) top eQTL only (one SNP per gene, MetaBrain beta): crude
+   but robust. One score per individual is needed, so the regional data are collapsed before
+   fitting, chosen up front: the **average** expression across an individual's regions, or the
+   individual **BLUP** from `expression ~ region + (1 | individual)` (as for `gap_blup`). Fit
+   on this individual-level expression.
+2. **Combine genes into a class score**: Damaging = Σ_{g ∈ damaging} a_g · Ê_g (same for
+   adaptive). Gene weights a_g: **age-trend direction / slope in our controls** (preferred:
+   independent of any disease GWAS). MR estimates give a stronger score but make it partly a
+   restricted PRS of the outcome GWAS: circular if tested on the same disease in a cohort that
+   overlaps that GWAS. Not the elastic-net clock coefficients (unstable).
+3. **Collapse to per-SNP weights**: W_s = Σ_g a_g · w_{s,g}; the collaborator scores it like a
+   PRS (`plink --score`). Neighbouring genes share cis-SNPs, whose contributions add up: check
+   the contribution per locus so that one region (e.g. APOE / TOMM40) does not dominate.
+   Weight file: rsID, GRCh38 position, effect / other allele, weight; ask the collaborator's
+   ancestry (models are trained mostly on European-ancestry individuals).
+4. **Test in their cohort**: damaging and adaptive scores vs clinical outcomes, jointly with APOE
+   and an AD / PD PRS (does it add anything?), with and without the APOE region.
+Needs: merged, QC'd genotypes (phase 2) for (a); the classification from aim 5.
 
 Novelty check (quick web search, 2026-12-08; not systematic, repeat before writing up): no brain
 transcriptomic clock with MR-based damaging / adaptive classification found, and no GWAS of brain
