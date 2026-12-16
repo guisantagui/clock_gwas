@@ -14,7 +14,9 @@ Labels (BayesPrism: cell.type = major type, cell.state = finer state within it):
     SLC32A1) markers: excitatory / inhibitory if that fraction is the larger one and >= --min_frac,
     otherwise neuron_other (e.g. monoaminergic). Neuronal state = major type | supercluster.
     Assignments are checked against the supercluster names (cluster_classes.tsv).
-  * states with < --min_per_state nuclei in a region are pooled into "<major>|other".
+  * states with < --min_per_state nuclei in a region are pooled into "<major>|other"; states still
+    below it, and major types with < --min_per_type nuclei in the region, are dropped (the region's
+    bulk is then deconvolved without that type).
 Per region, nuclei are sampled to at most --max_per_state per state (seeded).
 
 Outputs (--out/<region>/): counts.mtx.gz (nuclei x genes, integer UMIs), cells.tsv,
@@ -38,6 +40,7 @@ p.add_argument("--ref_dir", required=True)
 p.add_argument("--out", required=True)
 p.add_argument("--max_per_state", type=int, default=300)
 p.add_argument("--min_per_state", type=int, default=20)
+p.add_argument("--min_per_type", type=int, default=20)
 p.add_argument("--min_frac", type=float, default=0.3)
 p.add_argument("--seed", type=int, default=1)
 a = p.parse_args()
@@ -114,6 +117,15 @@ for region, g in rd.groupby("region", sort=False):
     n_state = o.state.value_counts()
     small = n_state.index[n_state < a.min_per_state]
     o.loc[o.state.isin(small), "state"] = o.loc[o.state.isin(small), "major"] + "|other"
+    # drop states still too small after pooling, then major types too small in this region
+    # (e.g. 1 ependymal nucleus in a cortical dissection; 6 excitatory nuclei in caudate)
+    n_state = o.state.value_counts()
+    o = o[o.state.isin(n_state.index[n_state >= a.min_per_state])]
+    n_major = o.major.value_counts()
+    dropped = n_major.index[n_major < a.min_per_type]
+    if len(dropped):
+        log(f"{region}: dropping major types with < {a.min_per_type} nuclei: {n_major[dropped].to_dict()}")
+    o = o[~o.major.isin(dropped)]
     keep = []
     for st, gs in o.groupby("state"):
         keep.append(gs.index[rng.choice(len(gs), min(len(gs), a.max_per_state), replace=False)] if len(gs) else [])
@@ -155,6 +167,6 @@ for r, o in sel.items():
 
 with open(os.path.join(a.out, "run_info.txt"), "w") as f:
     f.write(f"date: {time.ctime()}\nargs: {vars(a)}\nnuclei total: {len(obs):,}\n"
-            f"anndata {ad.__version__}, numpy {np.__version__}, pandas {pd.__version__}\n"
+            f"anndata {__import__('importlib.metadata').metadata.version('anndata')}, numpy {np.__version__}, pandas {pd.__version__}\n"
             f"elapsed min: {(time.time() - t0) / 60:.1f}\n")
 log("done")

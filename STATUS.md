@@ -43,7 +43,9 @@ that list now and then; details live in the sections below and in `reports/`.
    v10, Bryois, eQTLGen (beta / SE from Z + allele frequencies). All to GRCh38 `CHR:BP:REF:ALT`, REF
    checked against the FASTA; eQTLGen is GRCh37 (lift with the same chain), Bryois build to check.
 4. [ ] Pilot: GIP1 × MetaBrain cortex end to end (MR + coloc); fix thresholds (instrument p, F,
-   clumping r², coloc PP.H4, multiple testing).
+   clumping r², coloc PP.H4, multiple testing). Run the "MR validation checks" (positive controls,
+   MetaBrain–GTEx sign concordance, exposure-side allele checks) here and again on the full run;
+   fix the positive-control list with expected signs before running.
 5. [ ] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
 6. [ ] Damaging and adaptive clocks (`--gene_universe`); test against disease status, stage, region.
 7. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
@@ -171,6 +173,31 @@ sparse, arbitrary among correlated genes, signs conditional on the other genes).
   MK segment flag catches only 5 (break at 50) → flag rule to refine. Cost: ~0.5 s / gene (granular),
   ~15–20 min per fold for all genes on 32 cores. **Decided (2026-12-16): granular** `(1 | individual) +
   (1 + age_c | region)`; nested not pursued (worse BIC, more singular, fewer discoveries, same directions).
+
+#### MR validation checks (agreed 2026-12-16; run in the pilot, repeat on the full run)
+Checks that the exposure side is coded right and that MR signs are trustworthy, before any
+damaging / adaptive call is interpreted:
+1. **Positive controls:** a handful of genes with well-established colocalised eQTL–disease links
+   and a known direction (expression up → risk up or down). The direction of each must come out right
+   in every eQTL source (MetaBrain, GTEx v10, Bryois where the gene is tested, eQTLGen). Pick them
+   from the primary coloc / MR papers and record gene, outcome, expected sign and reference here
+   before running, so the check is not tuned after seeing results. Candidates to verify: GPNMB
+   (PD; risk allele raises expression), the 17q21 MAPT / KANSL1 locus (PD), and established AD
+   loci with brain eQTL colocalisation (e.g. BIN1, CD33, ACE, PILRA); keep those whose direction
+   is consistent across the literature.
+2. **Cross-source concordance:** for genes instrumented in both MetaBrain and GTEx (same tissue
+   where possible: cortex), the MR estimates on each outcome should agree in sign far beyond chance:
+   sign concordance among genes significant in either source (binomial test vs 50%), and
+   correlation of the Wald ratios / IVW estimates. Low concordance points to allele-coding or
+   gene-ID problems in one source, not biology.
+3. **Exposure-side allele sign check** (the outcome APOE e4 check extended to the eQTLs): per
+   source, after harmonisation to GRCh38 `CHR:BP:REF:ALT` with A2 = effect allele: (a) effect-allele
+   frequency vs 1000 Genomes EUR frequency of the same allele (r ≈ 1; a cluster at 1 − f flags
+   flipped alleles); (b) a few canonical eQTLs with a documented effect allele, e.g. ERAP2
+   rs2248374 (G allele: alternative splicing and NMD, near-absent ERAP2), checked for the expected
+   sign in every source that tests the gene; (c) for the top eQTL of genes shared between sources,
+   sign agreement of the eQTL betas themselves (should be ~100%); (d) palindromic SNPs (A/T, C/G)
+   with MAF > 0.4 dropped or checked by frequency.
 
 ### Phases (2026-12-08)
 | Phase | Content | Needs | Collaborator |

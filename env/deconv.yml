@@ -1,0 +1,40 @@
+# Cell-type deconvolution environment for clock_gwas (scripts/deconvolution/).
+#
+# Create:   micromamba create -f env/deconv.yml
+#           micromamba run -n deconv Rscript env/deconv_post_install.R   # BayesPrism, InstaPrism (GitHub)
+# Exact versions that were installed: env/deconv.lock.yml (conda) + env/deconv_r_packages.tsv (all R packages).
+# Rebuild from the lock instead of this file to get the same versions.
+name: deconv
+channels:
+  - conda-forge
+  - bioconda
+channel_priority: strict
+
+dependencies:
+  # R + Bioconductor
+  - r-base
+  - r-biocmanager
+  - r-remotes
+
+  # BayesPrism dependencies (BayesPrism itself is installed from GitHub in deconv_post_install.R)
+  - r-snowfall
+  - r-nmf
+  - r-gplots
+  - r-matrix
+  - bioconductor-scran
+  - bioconductor-biocparallel
+
+  # InstaPrism dependencies (fast re-implementation of BayesPrism, kept as a cross-check)
+  - r-rcpp
+  - r-rcpparmadillo
+  - r-pbapply
+  - r-ggplot2
+
+  # data handling
+  - r-data.table
+  - r-argparser                          # command-line arguments (repo convention)
+  - r-matrixstats
+
+  # to compile the GitHub packages
+  - compilers
+  - make

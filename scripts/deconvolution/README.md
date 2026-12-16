@@ -64,7 +64,8 @@ sbatch scripts/deconvolution/01_build_reference.sh     # env scrna_env, ~96 GB R
   (Siletti's "Splatter" and "Miscellaneous" superclusters mix both, and "Miscellaneous" also holds
   immune cells, hence not supercluster → type directly).
 - BayesPrism uses type = major type and state = the finer label; states with < 20 nuclei in a
-  region are pooled into `<type>|other`; at most 300 nuclei per state per region (seed 1).
+  region are pooled into `<type>|other`; states still < 20 and major types with < 20 nuclei in a
+  region are dropped; at most 300 nuclei per state per region (seed 1).
 
 Output in `/scratch/users/gsantamaria/test_large_files/gwas_clock/deconvolution/reference/`:
 `<region>/counts.mtx.gz` (nuclei × 58,232 genes, raw UMIs; `Matrix::readMM` in R),
