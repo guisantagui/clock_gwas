@@ -26,9 +26,15 @@ that list now and then; details live in the sections below and in `reports/`.
 
 ### Next: aim 5 (MR, `scripts/mr/`)
 1. [~] Age-trend arm (design: "Age-trend arm: design" under aim 5): pilot done, granular random
-   effects chosen (2026-12-16). Next: refine the non-monotonic flag (spline significant + linear
-   slope n.s., or opposite significant MK signs), then all genes × 15 folds + fold 0; deconvolution
-   (snRNA reference per region) for the adjusted version.
+   effects chosen (2026-12-16). **Unadjusted trends done** (job 16841035, all genes × 15 folds + fold 0,
+   `results/age_trend/granular/`, calls by `02_age_trend_calls.R`). Fold 0 (3,188 samples, 25,979
+   genes): 3,135 up, 3,370 down, 1,179 non-monotonic, 18,295 no trend (BH 5%). CV folds (~2,650
+   samples): 1,838–2,986 up, 2,006–3,251 down; rep 2 fold 4 lowest (same N: check which
+   individuals it holds out). Fold 0 up / down genes never called the opposite direction in any CV
+   fold; disagreement is significant vs not (median 87% of folds agree, 35–37% agree in all 15).
+   Non-monotonic calls unstable (median 53%; mostly "spline significant, linear slope n.s.").
+   Next: deconvolution for the adjusted version: Siletti 2023 reference per region, download script
+   `scripts/deconvolution/00_siletti_download.sh` (see "Cell-type attribution").
 2. [~] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc). NYGC 30× phased panel,
    503 unrelated EUR, IDs `CHR:BP:REF:ALT`, MAF ≥ 0.01 (`scripts/mr/02a_/02b_ld_reference_*.sh`);
    download 2026-12-16 (6 files corrupted by an interrupted session, deleted and re-fetched in tmux
@@ -229,6 +235,24 @@ outcome); age effects on eQTLs in GTEx; MetaBrain already pools AMP-AD RNA-seq +
 - Bulk age trends partly reflect cell-composition change: adjust with deconvolution, and consider
   single-nucleus data (e.g. ROSMAP snRNA-seq, SEA-AD, ASAP) + brain cell-type eQTLs for a
   cell-type-resolved version of aim 5 (extension, not first step).
+
+#### Cell-type attribution (extension, added 2026-12-16; `scripts/deconvolution/`)
+Deconvolution serves more than the age-trend adjustment, hence its own directory:
+1. **Age-trend adjustment** (aim 5): cell proportions as covariates (secondary analysis).
+2. **Where does acceleration / deceleration in disease sit?** Per-sample proportions in cases vs
+   controls, and gap ~ diagnosis with and without proportions: is regional acceleration in AD / PD /
+   ... explained by composition shifts (neuron loss, gliosis), or present at fixed composition?
+   Cell-type-specific signal: clock genes / damaging / adaptive genes by the cell type that expresses
+   them (Siletti markers), and gap–proportion interactions per region.
+3. **Cell type of the causal genes:** Bryois 2022 single-nucleus eQTLs (8 cell types) as exposures
+   in the MR / coloc (aim 5): a gene's damaging / adaptive effect attributed to the cell type whose
+   eQTL colocalises.
+Reference: Siletti 2023 human brain atlas (snRNA, ~100 dissections; one h5ad per dissection on
+CELLxGENE), matched to our regions (`00_siletti_download.sh`). Caveats: 3 male donors aged 29–50
+(our controls reach 100: cell states change with age, e.g. microglia / astrocyte activation); no
+white-matter or BA10 dissection. Sensitivity: SEA-AD (MTG, DLPFC; older donors incl. controls) for
+cortex. Major types only (excitatory / inhibitory neurons, astrocytes, oligodendrocytes, OPCs,
+microglia, vascular); method to choose (BayesPrism, MuSiC, dtangle / hspe).
 - Possible extra RNA-seq: ASAP CRN Cloud (Zenodo 20186059; PD post-mortem bulk/sc/spatial RNA-seq).
 
 ### External summary statistics for aim 5 (updated 2026-12-16)

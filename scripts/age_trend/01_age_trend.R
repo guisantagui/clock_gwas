@@ -100,7 +100,15 @@ if (!is.na(a$chunk)) {
 }
 x <- x[genes, , drop = FALSE]
 
-# ---- covariates -----------------------------------------------------------------------
+# ---- model data: one row per training sample -------------------------------------
+# age_c = (age - 50) / 10: age in decades from 50. Fixed constants, not this fold's
+# mean / SD (training ages: mean ~58, SD ~15), so that slopes are "per 10 years" in
+# every fold, in fold 0 and per region, and stay comparable (later also as gene
+# weights). Centring only helps the fit (intercept and region intercepts at 50 instead
+# of an extrapolation to age 0, less intercept-slope correlation); the LRT, the slope's
+# t / p and BIC are the same for any centre / scale (unstructured random-effect
+# covariance). Region intercept variances and their correlation with the region slopes
+# refer to age 50.
 d <- data.frame(age = s$age, age_c = (s$age - 50) / 10, sex = factor(s$sex),
                 batch = factor(s$substudy_batch), individual = factor(s$individualID),
                 region = factor(s$region), macro_region = factor(s$macro_region))
