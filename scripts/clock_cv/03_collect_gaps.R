@@ -12,8 +12,18 @@
 #   everyone. A version without cohort/region terms is also given, so that     #
 #   samples from cohorts/regions without OOF controls (e.g. TBI cases) still   #
 #   get a gap.                                                                 #
-# * Individual level: mean residualised gap (+ random-effect BLUP if lme4 is   #
-#   installed); regional deviation = sample gap - individual's mean gap.       #
+# * Age term: natural spline with df chosen by AIC (--spline_df auto: df 1..  #
+#   --spline_df_max, AIC / BIC averaged over repeats, table written to         #
+#   residualisation_spline_df.csv; df 1 = linear), AND a linear version.      #
+#   Spline gaps keep the old names (gap_resid, gap_mean, gap_blup); linear     #
+#   ones end in _lin.                                                          #
+# * Individual level: mean residualised gap and random-effect BLUP (lme4:     #
+#   gap ~ region + (1 | individual)), each for spline and linear: four        #
+#   individual gaps (gap_mean, gap_blup, gap_mean_lin, gap_blup_lin) and      #
+#   their correlations (gap_metric_correlations.csv). Regional deviation =    #
+#   sample gap - individual's mean gap (spline).                              #
+# * --write_dir: write outputs elsewhere than --outdir (e.g. to recompute     #
+#   gaps for an existing run without overwriting it).                         #
 ################################################################################
 
 suppressPackageStartupMessages({
@@ -37,7 +47,11 @@ p <- add_argument(p, "--region_map", help = "tissue -> region table.",
 p <- add_argument(p, "--exclude_regions", help = "Regions left out.", default = "cerebellum")
 p <- add_argument(p, "--min_train_age", help = "Minimum age of controls in the residualisation fit.", default = 20)
 p <- add_argument(p, "--resid_formula", help = "Residualisation model (fit on OOF controls).",
-                  default = "predicted_age ~ ns(age_used, df = 4) + substudy_batch + region")
+                  default = "predicted_age ~ ns(age_used, df = DF) + substudy_batch + region")
+p <- add_argument(p, "--spline_df", help = "df of ns(age_used) (DF in --resid_formula): an integer, or auto (AIC).",
+                  default = "auto")
+p <- add_argument(p, "--spline_df_max", help = "Largest df tried with --spline_df auto.", default = 8L, type = "integer")
+p <- add_argument(p, "--write_dir", help = "Output directory (default: --outdir).", default = NA)
 p <- add_argument(p, "--topcode_age_female", help = "Imputed age for top-coded females (e.g. life-table E[age | >= 90]).",
                   type = "numeric", default = NA)
 p <- add_argument(p, "--topcode_age_male", help = "Imputed age for top-coded males.",
@@ -49,6 +63,8 @@ p <- add_argument(p, "--no_fold_term", help = "Do not adjust for outer fold in t
 p <- add_argument(p, "--genotyped", help = "individualIDs present in the genotype VCFs (make_sample_map.R); replaces has_WGS/has_snpArray.",
                   default = NA)
 a <- parse_args(p)
+wd <- if (is.na(a$write_dir)) a$outdir else a$write_dir
+dir.create(wd, recursive = TRUE, showWarnings = FALSE)
 
 # Predictions
 ################################################################################
@@ -106,8 +122,6 @@ d$age_below_train_range <- !is.na(d$age) & d$age < a$min_train_age
 # Residualisation on OOF controls
 ################################################################################
 d$in_resid_fit <- d$is_control & !is.na(d$age) & !d$age_topcoded & d$age >= a$min_train_age
-f_full <- as.formula(a$resid_formula)
-f_age <- update(f_full, . ~ ns(age_used, df = 4))
 
 # Residualisation is done separately for each repeat, with the outer fold as an
 # extra factor (unless --no_fold_term), so that offsets between fold models are
@@ -115,19 +129,58 @@ f_age <- update(f_full, . ~ ns(age_used, df = 4))
 # over the fold models of the repeat and get their own level ("ext").
 pr_rep <- aggregate(predicted_age ~ sample_id + rep, data = pr, FUN = mean)
 base_cols <- setdiff(colnames(d), c("predicted_age", "predicted_age_sd", "n_predictions", "gap_raw"))
+reps <- sort(unique(pr_rep$rep))
+rep_dr <- lapply(reps, function(r) {
+        rr <- pr_rep[pr_rep$rep == r, c("sample_id", "predicted_age")]
+        dr <- d[, base_cols]
+        dr$predicted_age <- rr$predicted_age[match(dr$sample_id, rr$sample_id)]
+        fcol <- folds[[paste0("fold_r", r)]][match(dr$individualID, folds$individualID)]
+        dr$fold_f <- factor(ifelse(dr$role == "external", "ext", fcol))
+        dr
+})
+add_fold <- function(f) if (a$no_fold_term) f else update(f, . ~ . + fold_f)
+fit_set <- function(dr) dr[dr$in_resid_fit & !is.na(dr$predicted_age), ]
+
+# Formulas: DF in --resid_formula is the spline df; the linear version replaces
+# ns(age_used, ...) by age_used.
+mk <- function(df) as.formula(gsub("DF", df, a$resid_formula, fixed = TRUE))
+to_lin <- function(f) as.formula(gsub("ns\\(age_used[^)]*\\)", "age_used", paste(deparse(f), collapse = " ")))
+if (!grepl("DF", a$resid_formula, fixed = TRUE)) {
+        message("--resid_formula has no DF placeholder: using it as given (no df selection).")
+        df_sel <- NA
+        f_spl <- as.formula(a$resid_formula)
+} else if (a$spline_df == "auto") {
+        ic <- do.call(rbind, lapply(seq_len(a$spline_df_max), function(k) {
+                f <- add_fold(mk(k))
+                v <- sapply(rep_dr, function(dr) { fit <- lm(f, data = fit_set(dr)); c(AIC(fit), BIC(fit)) })
+                data.frame(df = k, AIC = mean(v[1, ]), BIC = mean(v[2, ]))
+        }))
+        ic$dAIC <- ic$AIC - min(ic$AIC)
+        ic$dBIC <- ic$BIC - min(ic$BIC)
+        df_sel <- ic$df[which.min(ic$AIC)]
+        write.csv(ic, file.path(wd, "residualisation_spline_df.csv"), row.names = FALSE)
+        cat(sprintf("\nSpline df for the age term (df 1 = linear; AIC / BIC of the residualisation fit on OOF\ncontrols, mean over %d repeats; n = %d samples in repeat 1):\n",
+                    length(reps), nrow(fit_set(rep_dr[[1]]))))
+        print(ic, digits = 6, row.names = FALSE)
+        cat(sprintf("Chosen by AIC: df = %d (BIC would choose df = %d)\n", df_sel, ic$df[which.min(ic$BIC)]))
+        f_spl <- mk(df_sel)
+} else {
+        df_sel <- as.integer(a$spline_df)
+        f_spl <- mk(df_sel)
+}
+f_lin <- to_lin(f_spl)
+f_spl_age <- update(f_spl, . ~ . - substudy_batch - region - substudy - sex)
+f_lin_age <- to_lin(f_spl_age)
+message("spline model: ", deparse(f_spl), "\nlinear model: ", deparse(f_lin))
+
 resid_with <- function(f) {
-        reps <- sort(unique(pr_rep$rep))
         G <- matrix(NA_real_, nrow(d), length(reps))
         vars <- intersect(all.vars(f)[-1], c("substudy", "substudy_batch", "region", "sex"))
         unfit <- NULL
         for (j in seq_along(reps)) {
-                rr <- pr_rep[pr_rep$rep == reps[j], c("sample_id", "predicted_age")]
-                dr <- d[, base_cols]
-                dr$predicted_age <- rr$predicted_age[match(dr$sample_id, rr$sample_id)]
-                fcol <- folds[[paste0("fold_r", reps[j])]][match(dr$individualID, folds$individualID)]
-                dr$fold_f <- factor(ifelse(dr$role == "external", "ext", fcol))
-                ff <- if (a$no_fold_term) f else update(f, . ~ . + fold_f)
-                fd <- dr[dr$in_resid_fit & !is.na(dr$predicted_age), ]
+                dr <- rep_dr[[j]]
+                ff <- add_fold(f)
+                fd <- fit_set(dr)
                 fit <- lm(ff, data = fd)
                 ok <- !is.na(dr$age_used) & !is.na(dr$predicted_age) & dr$fold_f %in% unique(fd$fold_f)
                 for (v in vars) ok <- ok & dr[[v]] %in% unique(fd[[v]])
@@ -138,10 +191,11 @@ resid_with <- function(f) {
         g[is.nan(g)] <- NA
         list(gap = g, unfit_levels = unfit)
 }
-r_full <- resid_with(f_full)
-r_age <- resid_with(f_age)
+r_full <- resid_with(f_spl)
 d$gap_resid <- r_full$gap
-d$gap_resid_ageonly <- r_age$gap
+d$gap_resid_ageonly <- resid_with(f_spl_age)$gap
+d$gap_resid_lin <- resid_with(f_lin)$gap
+d$gap_resid_ageonly_lin <- resid_with(f_lin_age)$gap
 if (nrow(r_full$unfit_levels) > 0) {
         message("No OOF controls for these levels; gap_resid is NA there (use gap_resid_ageonly):")
         print(r_full$unfit_levels)
@@ -161,10 +215,11 @@ keep_cols <- c("sample_id", "specimenID", "individualID", "substudy", "substudy_
                "tissue", "region", "is_postmortem", "sex", "race", "diagn_4BrainClck", "diagnosis",
                "has_genomics", "role", "RIN", "pmi", "age_label", "age", "age_topcoded",
                "age_used", "age_below_train_range", "predicted_age", "predicted_age_sd",
-               "n_predictions", "gap_raw", "gap_resid", "gap_resid_ageonly",
+               "n_predictions", "gap_raw", "gap_resid", "gap_resid_ageonly", "gap_resid_lin",
+               "gap_resid_ageonly_lin",
                "gap_ind_mean", "gap_regional_dev", "in_resid_fit")
 d <- d[order(d$substudy, d$individualID, d$region), keep_cols]
-write.csv(d, file.path(a$outdir, "sample_gaps.csv"), row.names = FALSE)
+write.csv(d, file.path(wd, "sample_gaps.csv"), row.names = FALSE)
 
 ind <- as.data.frame(data.table::as.data.table(d)[, .(
         substudy = substudy[1], diagn = diagn_4BrainClck[1], has_genomics = has_genomics[1],
@@ -173,20 +228,37 @@ ind <- as.data.frame(data.table::as.data.table(d)[, .(
         n_samples = sum(!is.na(gap_resid)), n_regions = data.table::uniqueN(region[!is.na(gap_resid)]),
         regions = paste(sort(unique(region)), collapse = ";"),
         gap_mean = mean(gap_resid, na.rm = TRUE),
-        gap_ageonly_mean = mean(gap_resid_ageonly, na.rm = TRUE)
+        gap_ageonly_mean = mean(gap_resid_ageonly, na.rm = TRUE),
+        gap_mean_lin = mean(gap_resid_lin, na.rm = TRUE),
+        gap_ageonly_mean_lin = mean(gap_resid_ageonly_lin, na.rm = TRUE)
 ), by = individualID])
-ind$gap_mean[is.nan(ind$gap_mean)] <- NA
-ind$gap_ageonly_mean[is.nan(ind$gap_ageonly_mean)] <- NA
+for (v in c("gap_mean", "gap_ageonly_mean", "gap_mean_lin", "gap_ageonly_mean_lin")) ind[[v]][is.nan(ind[[v]])] <- NA
 
 if (requireNamespace("lme4", quietly = TRUE)) {
-        dd <- d[!is.na(d$gap_resid), ]
-        mm <- lme4::lmer(gap_resid ~ region + (1 | individualID), data = dd)
-        re <- lme4::ranef(mm)$individualID
-        ind$gap_blup <- re[match(ind$individualID, rownames(re)), 1]
-        message(sprintf("Mixed model: individual SD %.2f, residual SD %.2f",
-                        attr(lme4::VarCorr(mm)$individualID, "stddev"), sigma(mm)))
+        for (v in c("gap_resid", "gap_resid_lin")) {
+                dd <- d[!is.na(d[[v]]), ]
+                mm <- lme4::lmer(as.formula(paste(v, "~ region + (1 | individualID)")), data = dd)
+                re <- lme4::ranef(mm)$individualID
+                out <- if (v == "gap_resid") "gap_blup" else "gap_blup_lin"
+                ind[[out]] <- re[match(ind$individualID, rownames(re)), 1]
+                message(sprintf("Mixed model (%s): individual SD %.2f, residual SD %.2f", v,
+                                attr(lme4::VarCorr(mm)$individualID, "stddev"), sigma(mm)))
+        }
+        # the four individual-level gaps: spline / linear x mean / BLUP
+        g4 <- intersect(c("gap_mean", "gap_mean_lin", "gap_blup", "gap_blup_lin"), colnames(ind))
+        cor_tab <- function(x, set) {
+                x <- x[complete.cases(x[, g4]), g4]
+                m <- cor(x)
+                data.frame(set = set, n = nrow(x), a = rownames(m)[row(m)[upper.tri(m)]],
+                           b = colnames(m)[col(m)[upper.tri(m)]], r = round(m[upper.tri(m)], 4))
+        }
+        cr <- rbind(cor_tab(ind, "all"), cor_tab(ind[ind$age_topcoded, ], "top-coded (90+)"),
+                    cor_tab(ind[ind$has_genomics, ], "genotyped"))
+        write.csv(cr, file.path(wd, "gap_metric_correlations.csv"), row.names = FALSE)
+        cat("\nCorrelation of the individual-level gaps:\n")
+        print(cr, row.names = FALSE)
 }
-write.csv(ind, file.path(a$outdir, "individual_gaps.csv"), row.names = FALSE)
+write.csv(ind, file.path(wd, "individual_gaps.csv"), row.names = FALSE)
 
 # Performance and sanity summaries
 ################################################################################
@@ -198,12 +270,12 @@ by_grp <- function(v) {
 perf <- rbind(cbind(level = "all", group = "all", metrics(ctrl$age, ctrl$predicted_age)),
               cbind(level = "substudy", by_grp("substudy")),
               cbind(level = "region", by_grp("region")))
-write.csv(perf, file.path(a$outdir, "oof_performance_controls.csv"), row.names = FALSE)
+write.csv(perf, file.path(wd, "oof_performance_controls.csv"), row.names = FALSE)
 
 cc <- aggregate(gap_resid ~ substudy + diagn_4BrainClck, data = d,
                 FUN = function(x) c(n = length(x), mean = mean(x), sd = sd(x)))
 cc <- do.call(data.frame, cc)
-write.csv(cc, file.path(a$outdir, "gap_by_substudy_diagnosis.csv"), row.names = FALSE)
+write.csv(cc, file.path(wd, "gap_by_substudy_diagnosis.csv"), row.names = FALSE)
 
 cat("\nOOF performance on controls (residualisation set):\n")
 print(perf, digits = 3, row.names = FALSE)
@@ -227,7 +299,7 @@ pf <- merge(pr, d[, c("sample_id", "age")], by = "sample_id")
 pf <- pf[pf$sample_id %in% ctrl_ids & !pf$sample_id %in% d$sample_id[d$role == "external"], ]
 per_fold <- do.call(rbind, lapply(split(pf, list(pf$rep, pf$fold), drop = TRUE), function(x)
         cbind(rep = x$rep[1], fold = x$fold[1], metrics(x$age, x$predicted_age))))
-write.csv(per_fold, file.path(a$outdir, "oof_performance_per_fold.csv"), row.names = FALSE)
+write.csv(per_fold, file.path(wd, "oof_performance_per_fold.csv"), row.names = FALSE)
 cat("\nPer-fold performance on held-out controls:\n")
 print(per_fold, digits = 3, row.names = FALSE)
 
@@ -253,7 +325,7 @@ if (file.exists(f0)) {
         cat(sprintf("Cases (n=%d), OOF (mean of repeats) vs final all-controls clock: r %.3f, mean diff %.2f, SD diff %.2f y\n",
                     nrow(cmp), cor(cmp$predicted_age_oof, cmp$predicted_age_final),
                     mean(dif), sd(dif)))
-        write.csv(cmp, file.path(a$outdir, "cases_oof_vs_final.csv"), row.names = FALSE)
+        write.csv(cmp, file.path(wd, "cases_oof_vs_final.csv"), row.names = FALSE)
 }
 
 cf_files <- list.files(a$outdir, pattern = "^coefficients\\.csv$", recursive = TRUE, full.names = TRUE)
@@ -265,7 +337,7 @@ if (length(cf_files) > 1) {
         cm <- sapply(cfs, function(x) { v <- setNames(rep(0, length(feats)), feats)
                      v[intersect(x$feature, feats)] <- x$coefficient[match(intersect(x$feature, feats), x$feature)]; v })
         ccf <- cor(cm)
-        write.csv(ccf, file.path(a$outdir, "coefficient_correlation_between_folds.csv"))
+        write.csv(ccf, file.path(wd, "coefficient_correlation_between_folds.csv"))
         sel <- colSums(cm != 0)
         cat(sprintf("Coefficient vectors across %d models: pairwise r min %.3f, median %.3f; %d genes selected by every model, %d by any\n",
                     ncol(cm), min(ccf[upper.tri(ccf)]), median(ccf[upper.tri(ccf)]),

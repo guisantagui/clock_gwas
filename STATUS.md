@@ -1,7 +1,61 @@
 # Project status: brain clock age-acceleration GWAS
 
-_Last updated: 2026-12-16 (aims / phases, aim 5 data; the "Where we are" table below is still from 2026-11-17)._ Short, living summary of where the project stands.
+_Last updated: 2026-12-16 (to-do list, aims, aim 5 data, "Where we are" checked against the files)._ Short, living summary of where the project stands.
 Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.md).
+
+## To do (in order; update as we go)
+`[~]` ongoing, `[ ]` to do, `[x]` done (date). Move finished items to "Done recently" and prune
+that list now and then; details live in the sections below and in `reports/`.
+
+### Ongoing
+- [~] **LBP joint genotyping** (`scripts/genotypes/06_lbp_genotype_gvcfs.sh`): 116 / 126 blocks done
+  (2026-12-16); the 15 blocks that failed on the scratch file quota (2026-12-15) resubmitted as job
+  16833850.
+
+### Next: genotypes (phase 2 prerequisite)
+1. [ ] Check the 06 outputs (commands in `scripts/genotypes/README.md`), then
+   `sbatch --array=1-23 scripts/genotypes/07_lbp_standardise.sh`.
+2. [ ] Point `lbp.txt` (step 04) at the joint-genotyped BCF; rerun 04 + `make_sample_map.R` with
+   `--gaps results/clock_cv_v4/individual_gaps.csv` (the current sample map, 2026-12-02, predates
+   v4: NABEC has `has_gap` = 0 and `keep_nabec.txt` is empty).
+3. [ ] Merge the four cohorts; genotype QC; KING relatedness; ancestry PCs.
+
+### Next: aim 5 (MR, `scripts/mr/`)
+1. [ ] Outcome fixes: PD N filter (N ≥ ~50% of max), intelligence INFO filter on `minINFO`
+   (0.6 or none); rerun those two traits.
+2. [ ] Age-trend arm: per-gene age trend in v4 controls, per region, adjusted for cell
+   composition (deconvolution). Independent of the downloads: can run in parallel.
+3. [ ] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc).
+4. [ ] Exposure extraction per gene (instruments + ±500 kb window): MetaBrain first, then GTEx
+   v10, Bryois, eQTLGen (beta / SE from Z + allele frequencies).
+5. [ ] Pilot: GIP1 × MetaBrain cortex end to end (MR + coloc); fix thresholds (instrument p, F,
+   clumping r², coloc PP.H4, multiple testing).
+6. [ ] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
+7. [ ] Damaging and adaptive clocks (`--gene_universe`); test against disease status, stage, region.
+8. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
+   coverage check, readouts, DrugAge enrichment.
+
+### Next: clock / GWAS phenotype
+1. [ ] Confirm the spline df of the residualisation: `03_collect_gaps.R` uses `ns(age, df = 4)`;
+   was the 3 vs 4 AIC comparison done? Then record it under "Decisions taken".
+2. [ ] REGENIE phenotype / covariate files (`gap_blup`, per-cohort INT, n_regions, 90+ indicator,
+   diagnosis); `scripts/gwas/prepare_inptus.sh` is still a stub. After the genotype merge / PCs.
+3. [ ] Sanity check: old global-SVA pipeline vs per-fold SVA case–control gaps.
+
+### Housekeeping
+- [ ] Clock v3 / v4 report in `reports/`; run record in `launch_cv.sh`.
+- [ ] Optional cleanup (user): `$LBP_DIR/test_pieces`, eQTLGen trans file and duplicate
+  `…BonferroniAdded.txt.gz.1`, GTEx `gtex_all.bcf` intermediate, `scripts/genotypes/env_gwas.lock.txt`
+  (superseded by `env/gwas.lock.yml`).
+- [ ] Keep the scratch file count well below the 1,000,000 soft quota (`lfs quota -u gsantamaria
+  /mnt/scratch`; was 1,099k on 2026-12-15, ~700k after cleanup).
+
+### Done recently
+- [x] 2026-12-12 LBP gVCFs verified (493 samples). 2026-12-14 piece-wise joint genotyping validated.
+- [x] 2026-12-14 all outcome / exposure downloads complete; `mr` environment (`env/`).
+- [x] 2026-12-15 outcome spec + APOE e4 sign checks (`scripts/mr/00_outcome_spec.R`).
+- [x] 2026-12-16 30 outcomes standardised to GRCh38 (`scripts/mr/01_standardise_outcomes.R`).
+- [x] AMP-AD MSBB metadata corrections applied (the old "Mayo corrections" item; confirmed 2026-12-16).
 
 ## Goal
 Genetic determinants of deviation from healthy brain ageing. Phenotype = out-of-sample
@@ -87,7 +141,7 @@ outcome); age effects on eQTLs in GTEx; MetaBrain already pools AMP-AD RNA-seq +
   cell-type-resolved version of aim 5 (extension, not first step).
 - Possible extra RNA-seq: ASAP CRN Cloud (Zenodo 20186059; PD post-mortem bulk/sc/spatial RNA-seq).
 
-### External summary statistics for aim 5 (updated 2026-12-09)
+### External summary statistics for aim 5 (updated 2026-12-16)
 Downloads live on scratch: `/scratch/users/gsantamaria/test_large_files/gwas_clock/data/eqtl/`
 (folder holds outcome GWAS despite its name). Commands and sources: `download_notes.md` there.
 Record md5s there and check files with `gzip -t` / `unzip -t`.
@@ -141,39 +195,26 @@ UKB-based outcomes overlap each other: agreement between them is not replication
 | MetaBrain (cortex EUR ~2,700; cerebellum, basal ganglia, hippocampus, spinal cord) | main exposure; already pools AMP-AD, GTEx, NABEC | downloaded 2026-12-11 (all 7 sets incl. cortex AFR / EAS, 315 files, 39 GB, md5 OK); GRCh38 |
 | eQTL Catalogue r8: **GTEx v10** brain tissues (13, N 180–298; QTD000146–QTD000206) | second source; regions MetaBrain lacks | downloaded 2026-12-11 (13 tissues, 40 GB, sizes match server; was ~45 GB est. `*.all.tsv.gz`; GRCh38, rsIDs; effect allele = alt); ROSMAP / CommonMind / BrainSeq also there but already in MetaBrain |
 | Bryois 2022 single-nucleus eQTLs (Zenodo 6104982, CC-BY) | cell type driving each gene | downloaded (3.9 GB, md5 OK); no SE column (derive from p); alleles in `snp_pos.txt.gz` |
-| eQTLGen (blood) | comparison only | optional; full cis file downloaded (Z only, GRCh37); allele-frequency file still needed for beta / SE (command in download_notes.md) |
+| eQTLGen (blood) | comparison only | optional; full cis file + allele-frequency file downloaded 2026-12-14 (Z only, GRCh37: beta / SE = Z / √(2p(1−p)(N+Z²)) as in their SMR README) |
 
 Own cis-eQTLs (phase 2) are not needed to start: they would largely duplicate MetaBrain. They add
 age- / disease-dependent eQTLs, LBP (living tissue) and region-specific validation.
 
-## Where we are
+## Where we are (checked against the files 2026-12-16)
 
 | Workstream | State | Details |
 |---|---|---|
-| Metadata / ID harmonisation | Done for duplicates and NABEC names (Nov 12) | Mayo AMP-AD corrections: **not confirmed applied** |
-| Clock cross-fitting (`scripts/clock_cv/`) | v2 run on HPC (Nov 12, all genes); results in `results/clock_cv/` | [2026-11-17 report](reports/2026-11-17_clock_cv_v2_all_genes.md) |
-| Top-coded ages (90+) | Life-table imputation implemented (`dc74ca4`) | **Not applied in v2**: 03 was run without `--life_table` |
-| Genotypes (`scripts/genotypes/`) | Inventory, AMP-AD liftover, GTEx/NABEC prep, sample map | `data/genotypes/sample_map.tsv` has AMP-AD, GTEx, LBP; **NABEC not in it yet** |
-| Relatedness (KING) | Not started | Needed for `--related` in fold assignment |
-| Joint imputation / merge | Not started | Plan: TOPMed panel, platform + ancestry PCs |
+| Metadata / ID harmonisation | Done: duplicates and NABEC names (Nov 12); AMP-AD's MSBB metadata corrections (age, Braak, CERAD and other fields) applied | The November note said "Mayo": it was MSBB (confirmed by the user 2026-12-16) |
+| Clock cross-fitting (`scripts/clock_cv/`) | **v4** run 2026-12-08 (job 16602946; OOF controls MAE 4.71 y, r 0.897); `results/clock_cv_v4/` (`run_info.txt` records inputs + code md5) | v4 used `genotyped_individuals.txt` and the life table: NABEC (214) and top-coded (758) individuals now have gaps; 2,766 individuals with `gap_blup`, 2,463 of them genotyped. Report not written yet (v2: [2026-11-17 report](reports/2026-11-17_clock_cv_v2_all_genes.md)) |
+| Genotypes (`scripts/genotypes/`) | Inventory, AMP-AD liftover, GTEx / NABEC prep, sample map with all four cohorts (2026-12-02); LBP re-calling: gVCFs done (12-12), joint genotyping running | sample map must be rerun with v4 gaps (to-do) |
+| Merge / QC / KING / PCs | Not started | All four cohorts are WGS: merge + QC (no imputation needed, unless arrays are added) |
 | GWAS (REGENIE) | Not started | `scripts/gwas/prepare_inptus.sh` is a stub |
+| Aim 5 (MR, `scripts/mr/`) | All outcome and exposure data downloaded; `mr` env; outcome spec; 30 outcomes standardised to GRCh38 | next: PD / intelligence fixes, age-trend arm, LD reference, exposures (to-do) |
 
-## Blocking issues (fix before v3)
-1. **NABEC has no out-of-fold gaps in v2.** After the NABEC ID fix (RNA-seq `UKY-1066` vs VCF `KEN-1066`),
-   every NABEC individual has `has_WGS = FALSE`, so all 236 went to `always_train`. Fix: run
-   `scripts/genotypes/make_sample_map.R --nabec_info ... --vcf_samples ...` to write
-   `data/genotypes/genotyped_individuals.txt`, then pass `GENOTYPED=` to `launch_cv.sh`.
-2. **Top-coded individuals have no gap in v2** (1920 samples). Rerun `03_collect_gaps.R` with
-   `--life_table data/life_tables/us_life_tables_e89_e90.csv` (cheap, no refitting) and make sure the
-   life-table file is on the HPC for the next launch.
-3. **Mayo metadata corrections** from AMP-AD: confirm whether applied.
-
-## Next steps
-1. Fix 1–3 above, then launch v3 (`bash scripts/clock_cv/launch_cv.sh` with `GENOTYPED` and `LIFE_TABLE`).
-2. Add NABEC to the sample map; run KING on the merged genotypes → `--related` for folds.
-3. Choose spline df (3 vs 4) for the residualisation by AIC on controls.
-4. Write REGENIE phenotype/covariate files (`gap_blup`, per-cohort INT, n_regions, 90+ indicator).
-5. Sanity checks: old global-SVA pipeline vs per-fold SVA case–control gaps; LBP missing ages (274 samples).
+Resolved since the November status (blocking issues for v3, all handled in v4): NABEC out-of-fold
+gaps (`GENOTYPED` passed), top-coded individuals' gaps (`--life_table`), NABEC added to the sample
+map. LBP samples with missing ages (274 in November): none left in `sample_metadata_merged.csv`
+(515 LBP samples, all with an age).
 
 ## Decisions taken
 - Individual-level cross-fitting: training pool = all controls; folds over genotyped individuals
