@@ -1,6 +1,6 @@
 # Project status: brain clock age-acceleration GWAS
 
-_Last updated: 2026-12-16 (to-do list, aims, aim 5 data, "Where we are" checked against the files)._ Short, living summary of where the project stands.
+_Last updated: 2026-12-16 evening (age-trend arm, deconvolution, LD reference; day report: [2026-12-16](reports/2026-12-16_aim5_inputs_age_trend_deconvolution.md))._ Short, living summary of where the project stands.
 Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.md).
 
 ## To do (in order; update as we go)
@@ -11,6 +11,9 @@ that list now and then; details live in the sections below and in `reports/`.
 - [~] **LBP joint genotyping** (`scripts/genotypes/06_lbp_genotype_gvcfs.sh`): 116 / 126 blocks done
   (2026-12-16); the 15 blocks that failed on the scratch file quota (2026-12-15) resubmitted as job
   16833850.
+- [~] **LD reference build** (`scripts/mr/02b_ld_reference_build.sh`): download complete, md5 all ok
+  (2026-12-16 22:15); build array 16847820 + merge 16847821 running. Then check
+  `EUR/variant_counts.tsv`.
 
 ### Next: genotypes (phase 2 prerequisite)
 1. [ ] Check the 06 outputs (commands in `scripts/genotypes/README.md`), then
@@ -33,12 +36,17 @@ that list now and then; details live in the sections below and in `reports/`.
    individuals it holds out). Fold 0 up / down genes never called the opposite direction in any CV
    fold; disagreement is significant vs not (median 87% of folds agree, 35–37% agree in all 15).
    Non-monotonic calls unstable (median 53%; mostly "spline significant, linear slope n.s.").
-   Next: deconvolution for the adjusted version: Siletti 2023 reference per region, download script
-   `scripts/deconvolution/00_siletti_download.sh` (see "Cell-type attribution").
+   **Deconvolution done** (2026-12-16; see "Cell-type attribution"): BayesPrism proportions for all
+   9,461 samples, `results/deconvolution/bayesprism/proportions_<region>.tsv`. Next:
+   a. checks: proportions by cohort within region; InstaPrism cross-check on anterior cingulate
+      (outlier: .21 exc / .22 inh) and white matter (frontal cortex reference);
+   b. new step 3 (`scripts/deconvolution/03_collect_proportions.R`, to write) → one `cell_props` table (missing types = 0; log-ratios vs
+      astrocyte for the sum-to-1 constraint);
+   c. rerun `01_age_trend_array.sh` with `CELL_PROPS` (cell-adjusted, secondary) → count changed calls;
+   d. refine the non-monotonic rule; check rep 2 fold 4 (lowest call counts at the same N).
 2. [~] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc). NYGC 30× phased panel,
-   503 unrelated EUR, IDs `CHR:BP:REF:ALT`, MAF ≥ 0.01 (`scripts/mr/02a_/02b_ld_reference_*.sh`);
-   download 2026-12-16 (6 files corrupted by an interrupted session, deleted and re-fetched in tmux
-   session `ld_download`); build submitted automatically after the md5 check.
+   503 unrelated EUR, IDs `CHR:BP:REF:ALT`, MAF ≥ 0.01 (`scripts/mr/02a_/02b_ld_reference_*.sh`).
+   Download complete and md5-verified 2026-12-16; build jobs 16847820 / 16847821 (see Ongoing).
 3. [ ] Exposure extraction per gene (instruments + ±500 kb window): MetaBrain first, then GTEx
    v10, Bryois, eQTLGen (beta / SE from Z + allele frequencies). All to GRCh38 `CHR:BP:REF:ALT`, REF
    checked against the FASTA; eQTLGen is GRCh37 (lift with the same chain), Bryois build to check.
@@ -75,6 +83,14 @@ that list now and then; details live in the sections below and in `reports/`.
 - [x] 2026-12-16 spline df checked (BIC → df 4, as in v4) + linear gaps added: `03_collect_gaps.R`,
   `recompute_gaps.sh`; four individual gaps in `results/clock_cv_v4/gaps_2026-12-16/` (spline ones
   identical to v4).
+- [x] 2026-12-16 `region_map.csv` now written by `scripts/clock_cv/make_region_map.R` (adds
+  `macro_region`; tissue → region unchanged from v4).
+- [x] 2026-12-16 age-trend arm: pilot (granular chosen) + unadjusted full run, all genes × 16 fits
+  (`scripts/age_trend/`, `results/age_trend/granular/`).
+- [x] 2026-12-16 deconvolution: Siletti 2023 download (50 dissections, 1.65 M nuclei), per-region
+  major-type reference (`01_build_reference.py`), `deconv` env (`env/deconv.yml`, BayesPrism 2.2.3,
+  InstaPrism 0.1.6), BayesPrism on all 9,461 samples (job 16843972).
+- [x] 2026-12-16 MR validation checks and cell-type attribution uses written into this file.
 - [x] AMP-AD MSBB metadata corrections applied (the old "Mayo corrections" item; confirmed 2026-12-16).
 
 ## Goal
@@ -279,7 +295,18 @@ CELLxGENE), matched to our regions (`00_siletti_download.sh`). Caveats: 3 male d
 (our controls reach 100: cell states change with age, e.g. microglia / astrocyte activation); no
 white-matter or BA10 dissection. Sensitivity: SEA-AD (MTG, DLPFC; older donors incl. controls) for
 cortex. Major types only (excitatory / inhibitory neurons, astrocytes, oligodendrocytes, OPCs,
-microglia, vascular); method to choose (BayesPrism, MuSiC, dtangle / hspe).
+microglia, vascular).
+- **Done 2026-12-16 (BayesPrism 2.2.3; details in the
+  [report](reports/2026-12-16_aim5_inputs_age_trend_deconvolution.md)):**
+  - Reference: `01_build_reference.py`, 2,303–7,735 nuclei per region (≤ 300 per state); white
+    matter uses frontal cortex.
+  - Run: `02_bayesprism.R` per region, 9,461 samples. Region patterns are plausible: striatum has no
+    excitatory and is mostly inhibitory, the cerebellum is excitatory, and spinal cord / substantia
+    nigra are oligodendrocyte-rich.
+  - Known biases: cortical inhibitory (.01–.08) and OPC (~.01) are low; vascular is high (.20–.26 in
+    amygdala / striatum); oligodendrocytes are low in cortex.
+  - Proportions are RNA fractions, not cell counts: use them as within-region covariates, not
+    absolute numbers.
 - Possible extra RNA-seq: ASAP CRN Cloud (Zenodo 20186059; PD post-mortem bulk/sc/spatial RNA-seq).
 
 ### External summary statistics for aim 5 (updated 2026-12-16)
@@ -350,7 +377,7 @@ age- / disease-dependent eQTLs, LBP (living tissue) and region-specific validati
 | Genotypes (`scripts/genotypes/`) | Inventory, AMP-AD liftover, GTEx / NABEC prep, sample map with all four cohorts (2026-12-02); LBP re-calling: gVCFs done (12-12), joint genotyping running | sample map must be rerun with v4 gaps (to-do) |
 | QC / KING / PCs | Not started | Per-cohort GWAS + meta-analysis (decided 2026-12-16): no full merge or imputation; light merge of shared common sites for KING / PCs only |
 | GWAS (REGENIE) | Not started | `scripts/gwas/prepare_inptus.sh` is a stub |
-| Aim 5 (MR, `scripts/mr/`) | All outcome and exposure data downloaded; `mr` env; outcome spec; 30 outcomes standardised to GRCh38 | next: LD reference (running), age-trend arm, exposures (to-do) |
+| Aim 5 (MR, `scripts/mr/`) | All outcome and exposure data downloaded; `mr` env; outcome spec; 30 outcomes standardised to GRCh38; age-trend arm unadjusted done (`results/age_trend/granular/`); BayesPrism proportions for all samples (`results/deconvolution/bayesprism/`) | LD reference build running; next: cell-adjusted age trends, exposures |
 
 Resolved since the November status (blocking issues for v3, all handled in v4): NABEC out-of-fold
 gaps (`GENOTYPED` passed), top-coded individuals' gaps (`--life_table`), NABEC added to the sample
@@ -394,3 +421,5 @@ map. LBP samples with missing ages (274 in November): none left in `sample_metad
 - `results/`, `data/`, `GWAS/` are git-ignored and contain controlled-access IDs: never commit them,
   and keep reports to aggregate numbers.
 - Reports: `reports/YYYY-MM-DD_<topic>.md`, one per analysis/run, listed in `reports/README.md`.
+- Long downloads run in tmux. Never edit a script while it is running: bash reads scripts
+  incrementally, and the LD download died this way on 2026-12-16.

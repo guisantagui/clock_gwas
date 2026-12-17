@@ -75,8 +75,32 @@ against supercluster names), `composition_full.tsv` / `composition_sampled.tsv` 
 type), `run_info.txt`. The files have the same genes in different orders; the script reorders
 them to the first file's order.
 
-## Next (not written yet)
+## Step 2: BayesPrism per region
 
-2. BayesPrism per region on all bulk samples (label-free, so no fold structure needed; ~2–6 h as
-   an array of per-region jobs): output `sample_id` + one column per type, the format
-   `01_age_trend.R --cell_props` expects. Needs an R environment with BayesPrism.
+```bash
+sbatch --array=1-19 scripts/deconvolution/02_bayesprism.sh     # env deconv; one task per region
+# test: sbatch --export=ALL,REGION=parietal_cortex,N_SAMPLES=20,OUT=results/deconvolution/test \
+#              scripts/deconvolution/02_bayesprism.sh
+```
+
+`02_bayesprism.R`, per region: bulk = raw counts of **all** samples of the region (cases and
+controls, all cohorts; label-free, so no folds) from `results/clock_cv_v4/cache/counts_all.rds`,
+rounded (0.5% of values are expected counts). Reference genes: protein-coding, not chrM / X / Y,
+ribosomal or MALAT1, detected in ≥ 5 nuclei, present in the bulk (filtered from `genes.tsv`, not with
+BayesPrism's `cleanup.genes`, which matches on its own gene tables); signature genes with
+`get.exp.stat` + `select.marker` (p < 0.01, log fold change > 0.1) across cell states; then
+`new.prism` + `run.prism` (initial Gibbs, reference update, final Gibbs). `white_matter` has no
+Siletti dissection and uses the `frontal_cortex` reference (`--fallback`; `ref_region` column).
+
+Outputs in `results/deconvolution/bayesprism/`: `proportions_<region>.tsv` (sample_id, region,
+ref_region, one column per major type = final theta, `<type>_cv` = posterior coefficient of
+variation), `proportions_<region>_initial.tsv` (first-pass theta), `bayesprism_<region>.rds`
+(theta, CVs, genes used; `--save_bp` for the whole object), `run_info_<region>.txt`. Proportions
+are per sample and per region, so types absent from a region's reference (e.g. no excitatory
+neurons in caudate) are absent from its file.
+
+## Next
+
+3. Collect the per-region files into one `cell_props.csv` for `01_age_trend.R --cell_props`
+   (types missing in a region = 0; the adjusted age-trend model will need a per-region choice of
+   covariates or a log-ratio transform, since proportions sum to 1).
