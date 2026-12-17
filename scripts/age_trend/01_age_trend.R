@@ -27,6 +27,10 @@
 #   the fitted curve going against its main direction (nonmono_score, 0 =      #
 #   monotonic, 1 = up and down equally) and the age of the curve's extremum.   #
 #                                                                              #
+# Also saved (2026-12-17): the spline coefficients and their covariance       #
+# (g_b*, g_v*) and spline_basis_<tag>.rds (knots, individual age quantiles),  #
+# for the shape rule of 02_age_trend_calls.R and the plots of 04.            #
+#                                                                              #
 # Usage (from the project root; env r-4.3.1):                                 #
 #   Rscript scripts/age_trend/01_age_trend.R --clock_dir results/clock_cv_v4 \ #
 #       --rep 1 --fold 1 --n_genes 500 --models granular,nested --cores 32 \   #
@@ -136,6 +140,10 @@ d <- cbind(d, B)
 spl <- paste(colnames(B), collapse = " + ")
 grid_age <- seq(quantile(d$age, 0.025), quantile(d$age, 0.975), length.out = 100)
 B_grid <- predict(B, grid_age)
+# The basis (knots) and the age distribution, to rebuild the curves later.
+saveRDS(list(basis = B[0, , drop = FALSE], knots = attr(B, "knots"), boundary = attr(B, "Boundary.knots"),
+             age_quantiles = quantile(tapply(d$age, d$individual, mean), seq(0, 1, 0.01))),
+        file.path(a$out, sprintf("spline_basis_%s.rds", tag)))
 
 re <- list(granular = "(1 | individual) + (1 + age_c | region)",
            nested = "(1 | individual) + (1 + age_c | macro_region) + (1 | macro_region:region)")
@@ -211,6 +219,13 @@ one_gene <- function(g) {
                                 res$nonmono_score <- if (max(up, down) > 0) min(up, down) / max(up, down) else 0
                                 res$curve_range <- diff(range(curve))
                                 res$age_extremum <- grid_age[if (up >= down) which.min(curve) else which.max(curve)]
+                                # spline coefficients + covariance (fixed part), so the curve, its
+                                # derivative and their SEs can be recomputed afterwards on any age
+                                # grid (04_trend_shape.R; basis saved in spline_basis_<tag>.rds)
+                                vb <- as.matrix(vcov(ms))[colnames(B), colnames(B)]
+                                for (k in seq_along(b)) res[[paste0("b", k)]] <- unname(b[k])
+                                for (k in seq_along(b)) for (l in k:length(b))
+                                        res[[sprintf("v%d%d", k, l)]] <- vb[k, l]
                                 # per-region linear slopes (fixed + BLUP)
                                 rr <- ranef(ml)$region
                                 regs <- data.frame(gene = g, region = rownames(rr),

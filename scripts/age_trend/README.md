@@ -9,7 +9,13 @@ classification (design and decisions: STATUS.md, "Age-trend arm: design"). Envir
 | `01_age_trend.R` / `.sh` | one fold (or fold 0 = all controls): rebuilds the clock input from `clock.rds`, fits per gene the spline / linear / null mixed models (granular and / or nested random effects), Mann–Kendall per age segment, spline shape |
 | `pilot_compare.R` | granular vs nested comparison on the pilot output → `pilot_comparison.txt` |
 | `01_age_trend_array.sh` | all genes, granular, every fold: array task 0 = rep 1 fold 0 (all controls), 1–15 = rep ⌈t/5⌉ fold ((t−1) mod 5)+1 |
-| `02_age_trend_calls.R` | per-gene calls per fold (BH within fold): up / down / non_monotonic / no_trend; fold 0 = reported classification; stability over the 15 CV folds |
+| `02_age_trend_calls.R` | per-gene calls per fold (BH within fold): up / down / non_monotonic / unclear / no_trend; fold 0 = reported classification; stability over the 15 CV folds |
+| `03_adjustment_celltypes.R` | cell type (Siletti frontal cortex profile) of the genes whose call changes with the cell adjustment → `adjustment_celltypes.txt`, `gene_celltype_profile.tsv.gz` (also gene symbols) |
+| `05_within_cohort_shapes.R` | one fold: is each phase of the pooled curve seen within cohorts? Within-cohort slopes per phase, meta-analysed → `<dir>/within_cohort/shapes_rep<r>_fold<k>.tsv.gz` (per gene: `check_main` / `check_minor` = confirmed / confirmed_other_size / contradicted / inconclusive / no_data), `slopes_*.tsv.gz`, `summary_*.txt` |
+| `05_within_cohort_array.sh` | 05 for every fold (array 0–15, same task → fold mapping as 01) |
+| `06_final_calls.R` | final calls: 02 calls, with up / down genes whose main trend is contradicted within cohorts set to `cohort_driven` (excluded from the damaging / adaptive classification), per fold → `calls_final_{by_fold,full,stability}.tsv.gz`, `calls_final_summary.txt` |
+| `run_within_cohort.sh` | submits 05 (array) and 06 (dependent job) for one directory |
+| `04_plot_trends.R` | expression vs age of the top genes per call (partial residuals per individual, fitted spline + 95% band, loess) → `<dir>/plots/trends_<call>.{pdf,png}` |
 
 ```bash
 mkdir -p logs/age_trend
@@ -19,21 +25,80 @@ sbatch scripts/age_trend/01_age_trend.sh --rep 1 --fold 1 --n_genes 1000 \
 conda activate r-4.3.1; Rscript scripts/age_trend/pilot_compare.R results/age_trend/pilot
 ```
 
-Full run (granular chosen 2026-12-16 from the pilot):
+Full run (granular chosen 2026-12-16 from the pilot). **Current version: `_v2`** (2026-12-17; the
+fits are identical to v1, plus the spline coefficients and their covariance `g_b*` / `g_v*` and
+`spline_basis_rep<r>_fold<k>.rds`, which the shape rule needs):
 ```bash
-sbatch --array=0-15 scripts/age_trend/01_age_trend_array.sh          # -> results/age_trend/granular/
-conda activate r-4.3.1; Rscript scripts/age_trend/02_age_trend_calls.R --dir results/age_trend/granular
+sbatch --array=0-15 --export=ALL,OUT=results/age_trend/granular_v2 scripts/age_trend/01_age_trend_array.sh
+sbatch --array=0-15 --export=ALL,OUT=results/age_trend/granular_cell_v2,CELL_PROPS=results/deconvolution/cell_props_covariates.csv \
+       scripts/age_trend/01_age_trend_array.sh                                   # cell-adjusted (secondary)
+conda activate r-4.3.1
+for d in granular_v2 granular_cell_v2; do Rscript scripts/age_trend/02_age_trend_calls.R --dir results/age_trend/$d; done
+Rscript scripts/age_trend/03_adjustment_celltypes.R
+# within-cohort check (05, every fold) + final calls (06), as SLURM jobs (06 waits for the array):
+bash scripts/age_trend/run_within_cohort.sh results/age_trend/granular_v2
+CELL_PROPS=results/deconvolution/cell_props_covariates.csv \
+       bash scripts/age_trend/run_within_cohort.sh results/age_trend/granular_cell_v2
+sbatch -c 8 --mem=96G -t 1:00:00 -o logs/age_trend/trend_plots_%j.out --wrap "source ~/.bashrc; conda activate r-4.3.1; \
+       Rscript scripts/age_trend/04_plot_trends.R --dir results/age_trend/granular_v2 \
+       --old_calls results/age_trend/granular/calls_full.tsv.gz --n 12 --cores 8"
 ```
-Calls (02): `no_trend` if the spline LRT BH-FDR ≥ 0.05; `non_monotonic` if significant but the linear
-slope p ≥ 0.05, or Mann–Kendall significant with opposite signs below / above 50 y; otherwise `up` /
-`down` by the linear slope. Outputs: `calls_by_fold.tsv.gz`, `calls_full.tsv.gz` (fold 0),
-`calls_stability.tsv.gz`, `calls_summary.txt`. For the CV damaging / adaptive clocks, fold k uses only
-fold k's calls (leakage rule).
+v1 (`granular/`, `granular_cell/`) has the same fits without the coefficients and the first rule's
+calls; it can be deleted once v2 is accepted.
+
+**Calls (02, shape rule, default since 2026-12-17).** `no_trend` if the spline LRT BH-FDR ≥ 0.05.
+For significant genes, the fixed-effect spline curve and its derivative (with pointwise SEs from the
+coefficient covariance) are evaluated over the core ages (5th–95th percentile of individuals,
+25–87 y in fold 0):
+- `up` / `down`: that direction has |z| ≥ 3 and a change ≥ 0.05 log2. The opposite phase must be
+  absent (|z| < 2) or small (≤ 0.25 × the main change, e.g. a shallow early dip before a strong rise).
+- `non_monotonic`: significantly rising at some age and falling at another (both |z| ≥ 3, both
+  changes ≥ 0.05, neither ≤ 0.25 × the other). Turning age reported (`turn_age`).
+- `unclear`: the rest. Used in neither direction.
+
+Thresholds were chosen on fold stability. With no grey zone (z_weak = 3), 79 fold 0 up/down genes
+flipped direction in some CV fold; with z_weak 2 and opp_ratio 0.25, none do.
+
+**First rule** (`--rule slope_mk`, still available with `--tag`): non-monotonic if the linear slope
+p ≥ 0.05 or Mann–Kendall gave opposite signs below / above 50 y. It was replaced because:
+- most of its 1,179 calls were monotonic curves with a weak linear slope;
+- the spline-shape score was inflated by wiggles at the young edge;
+- the Mann–Kendall flag caught few genes.
+
+Outputs: `calls_by_fold.tsv.gz`, `calls_full.tsv.gz` (fold 0), `calls_stability.tsv.gz`,
+`calls_summary.txt`. For the CV damaging / adaptive clocks, fold k uses only fold k's calls (leakage
+rule).
 
 Outputs per run (`--out`): `age_trend_rep<r>_fold<k>[_chunkNNN].tsv.gz` (one row per gene; columns
 prefixed `g_` granular, `n_` nested: slope per 10 years + SE / t, spline LRT p (`p_age`),
 nonlinearity p, BICs, singular / warning flags, variance components; `mk_*` Mann–Kendall overall and
-below / above `--mk_break`; `g_nonmono_score`, `g_age_extremum`), `region_slopes_*.tsv.gz`
-(granular per-region slopes), `run_info_*.txt`.
-Cell-adjusted version: `--cell_props <csv>` (sample_id + one column per cell type), once the
-deconvolution exists.
+below / above `--mk_break`; `g_nonmono_score`, `g_age_extremum`; spline coefficients `g_b1..4` and
+covariance `g_v11..g_v44`), `spline_basis_*.rds` (knots + individual age quantiles),
+`region_slopes_*.tsv.gz` (granular per-region slopes), `run_info_*.txt`.
+Cell-adjusted version: `--cell_props results/deconvolution/cell_props_covariates.csv`
+(`CELL_PROPS=` in the array script).
+
+**Within-cohort check (05, 2026-12-17).** Cohorts cover different ages, so a pooled curve can bend
+where the cohort mix changes. Each gene's curve is split at its turning point when the minor phase
+changes by ≥ 0.05 log2. Each phase is then re-estimated from within-cohort slopes only, which ignore
+level differences between cohorts. Per cohort-phase: ≥ 20 individuals spanning ≥ 10 y; the slopes
+are combined by inverse-variance meta-analysis and compared with the pooled phase slope.
+
+Extra pages with `04_plot_trends.R --only_genes --genes <ids> --page <name>`:
+`trends_{nonmono_within_confirmed,nonmono_within_contradicted,updown_within_contradicted}`.
+
+**Final calls (06, decided 2026-12-17).** Up / down genes whose main trend is contradicted within
+cohorts become `cohort_driven`: excluded from the damaging / adaptive classification. They are
+mostly pseudogenes, snoRNAs and miRNA hosts. Every fold uses only its own 05 result (leakage rule).
+
+**Primary run:** `granular_v2` (unadjusted). `granular_cell_v2` (cell-adjusted) is the
+sensitivity analysis, and the one to pair with cell-type-specific eQTLs.
+
+**Use `calls_final_*` downstream:** `calls_final_full.tsv.gz` (fold 0) for the reported
+classification, `calls_final_by_fold.tsv.gz` for the CV clocks.
+
+`nonmono_within` tells how far each non-monotonic call is confirmed within cohorts:
+both_confirmed / contradicted / inconclusive / one_phase.
+
+The first fold-0-only run of 05 (`<dir>/within_cohort_{shapes,slopes}.tsv.gz`,
+`within_cohort_summary.txt`) is superseded by `within_cohort/*_rep1_fold0.*` and can be deleted.

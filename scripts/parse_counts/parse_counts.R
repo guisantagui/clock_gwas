@@ -4,8 +4,8 @@ library(dplyr)
 # file that corresponds to it row by row.                                      #
 ################################################################################
 
-ind_mdat_file <- "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/individual_metadata_combined.csv"
-samp_mdat_file <- "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/specimen_metadata_combined.csv"
+ind_mdat_file <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/metadata_parsed/individual_metadata_combined.csv"
+samp_mdat_file <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/metadata_parsed/specimen_metadata_combined.csv"
 
 gtex_counts_dir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/GTEx"
 rnaseq_harm_counts_dir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/counts/RNASeq_Harm"
@@ -13,7 +13,7 @@ lbp_counts_dir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/c
 
 metDat1_f <- "/home/users/gsantamaria/projects/clock_gwas/data/metadata/GTEx/phs000424.v11.pht002743.v10.p2.c1.GTEx_Sample_Attributes.GRU.txt.gz"
 
-outDir <- "/home/users/gsantamaria/projects/clock_gwas/results/counts_parsed/"
+outDir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/counts_parsed/"
 
 plotUtils::create_dir_if_not(outDir)
 
@@ -470,8 +470,8 @@ colnames(bs_counts) == bs_mdat$specimenID
 # TBI
 ################################################################################
 
-tbi_counts_f <- "/home/users/gsantamaria/projects/clock_gwas/results/counts_parsed/tbi_counts.csv"
-tbi_mdat_f <- "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/tbi_mdat.csv"
+tbi_counts_f <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/counts_parsed/tbi_counts.csv"
+tbi_mdat_f <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/metadata_parsed/tbi_mdat.csv"
 
 tbi_counts <- read.csv(tbi_counts_f, row.names = 1)
 tbi_mdat <- read.csv(tbi_mdat_f, row.names = 1)
@@ -484,8 +484,8 @@ all(colnames(tbi_counts) == tbi_mdat$specimenID)
 # NABEC
 ################################################################################
 
-nabec_counts <- read.csv("/home/users/gsantamaria/projects/clock_gwas/results/counts_parsed/nabec_counts_parsed.csv", row.names = 1)
-nabec_mdat <- read.csv("/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/nabec_metdat_parsed.csv", row.names = 1)
+nabec_counts <- read.csv("/scratch/users/gsantamaria/test_large_files/gwas_clock/results/counts_parsed/nabec_counts_parsed.csv", row.names = 1)
+nabec_mdat <- read.csv("/scratch/users/gsantamaria/test_large_files/gwas_clock/results/metadata_parsed/nabec_metdat_parsed.csv", row.names = 1)
 
 dim(nabec_counts)
 dim(nabec_mdat)
@@ -816,7 +816,7 @@ write.csv(samp_mdat_rnaseq, file = file.path(outDir, "sample_metadata_merged.csv
 
 # Add BS, NABEC and TBI individual metadata
 nabec_ind_mdat <- read.csv(
-        "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/nabec_individual_metdat_parsed.csv",
+        "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/metadata_parsed/nabec_individual_metdat_parsed.csv",
         row.names = 1
 )
 
@@ -824,7 +824,7 @@ colnames(ind_mdat_filt)[!colnames(ind_mdat_filt) %in% colnames(nabec_ind_mdat)]
 
 
 bs_ind_mdat <- read.csv(
-        "/home/users/gsantamaria/projects/clock_gwas/results/metadata_parsed/brainSeq_individual_metdat_parsed.csv",
+        "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/metadata_parsed/brainSeq_individual_metdat_parsed.csv",
         row.names = 1
 )
 

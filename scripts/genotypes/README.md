@@ -95,8 +95,9 @@ launcher) and `keep_<cohort>.txt`. Name translations it handles: AMP-AD specimen
 `<patient>_<specimenID>`, GTEx sample -> donor, NABEC IID `KEN-xxxx` -> RNA-seq `UKY-xxxx`.
 `get_nabec_wgs_samples.sh` is only an interactive check of the NABEC sample-info file.
 
-**TODO after step 7:** switch `lbp.txt` in `04_get_vcf_samples.sh` to `bcftools query -l` on the joint
-LBP BCF, and rerun 04 + `make_sample_map.R`.
+Since 2026-12-17 `lbp.txt` comes from the joint LBP BCF (step 7); the Sarek per-sample VCF names are
+kept in `lbp_dirs.tsv` as a cross-check (0 differences). Rerun 2026-12-17 with the v4 gaps; the
+2026-12-02 outputs are in `data/genotypes/backup_2026-12-02/`.
 
 ## 5. LBP: GVCF calling (done 2026-12-12)
 

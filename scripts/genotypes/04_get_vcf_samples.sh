@@ -11,11 +11,11 @@
 #              lists under assay snpArray.                                    #
 #   nabec.txt  NABEC (03). Sample IDs (IID); UKY donors appear as KEN-xxxx.   #
 #   gtex.txt   GTEx v9 (03). Sample IDs GTEX-XXXX-xxxx, one per donor.       #
-#   lbp.txt    LBP Sarek per-sample HaplotypeCaller VCFs, named               #
-#              <patient>_<specimenID> (e.g. S11088_5721-EC-10). The gVCFs     #
-#              re-called from the CRAMs keep the same name; once the joint    #
-#              LBP VCF exists, switch this to 'bcftools query -l' on it.      #
-#              lbp_dirs.tsv: Sarek directory -> VCF sample name, as a check.  #
+#   lbp.txt    LBP joint-genotyped BCF (07; switched 2026-12-17 from the     #
+#              Sarek per-sample VCFs). Names <patient>_<specimenID> (e.g.     #
+#              S11088_5721-EC-10), kept by the gVCF re-calling.               #
+#              lbp_dirs.tsv: Sarek directory -> per-sample VCF name, kept as  #
+#              a cross-check: the joint BCF must hold the same names.         #
 #                                                                              #
 # Usage (from the project root, light enough for the login node):             #
 #   bash scripts/genotypes/04_get_vcf_samples.sh                               #
@@ -39,7 +39,10 @@ bcftools query -l $OUT/ampad/ampad_chr22.bcf > $VS/ampad.txt
 bcftools query -l $OUT/nabec/nabec_chr22.bcf > $VS/nabec.txt
 bcftools query -l $OUT/gtex/gtex_chr22.bcf > $VS/gtex.txt
 
-# LBP: one VCF per sample.
+# LBP: joint-genotyped BCF (same samples on every chromosome).
+bcftools query -l $OUT/lbp/lbp_chr22.bcf > $VS/lbp.txt
+
+# Cross-check against the Sarek per-sample VCFs (directory -> sample name).
 HC=$G/AMP_AD/LBP/alignments/variant_calling/haplotypecaller
 : > $VS/lbp_dirs.tsv
 for d in $HC/*/; do
@@ -51,7 +54,8 @@ for d in $HC/*/; do
     fi
     bcftools query -l "$v" | awk -v s="$s" '{print s "\t" $0}' >> $VS/lbp_dirs.tsv
 done
-cut -f2 $VS/lbp_dirs.tsv > $VS/lbp.txt
+n_diff=$(comm -3 <(sort $VS/lbp.txt) <(cut -f2 $VS/lbp_dirs.tsv | sort) | wc -l)
+echo "LBP joint BCF vs Sarek VCF names, differing: $n_diff"
 
 # Summary
 for co in ampad nabec gtex lbp; do

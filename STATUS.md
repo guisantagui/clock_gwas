@@ -21,9 +21,12 @@ that list now and then; details live in the sections below and in `reports/`.
 
 ### Next: genotypes (phase 2 prerequisite)
 1. [x] 2026-12-17 06 outputs checked; 07 run (35.6 M SNVs, see Ongoing).
-2. [ ] Point `lbp.txt` (step 04) at the joint-genotyped BCF; rerun 04 + `make_sample_map.R` with
-   `--gaps results/clock_cv_v4/individual_gaps.csv` (the current sample map, 2026-12-02, predates
-   v4: NABEC has `has_gap` = 0 and `keep_nabec.txt` is empty).
+2. [x] 2026-12-17 `04_get_vcf_samples.sh` now reads `lbp.txt` from the joint BCF (same 493 names as
+   the Sarek VCFs); 04 + `make_sample_map.R --gaps results/clock_cv_v4/individual_gaps.csv` rerun.
+   Old files in `data/genotypes/backup_2026-12-02/` (the `genotyped_individuals.txt` v4 used).
+   Genotyped clock individuals unchanged (2,495, same set), 2,459 with a v4 gap. QC-passing
+   samples with a gap: ROSMAP 907, MSBB 300, Mayo 261 / 293, GTEx 388 / 390, LBP 405 / 407,
+   NABEC 214 (was 0). `keep_*`: AMP-AD 1,468, GTEx 388, LBP 405, NABEC 214.
 3. [ ] Per-cohort genotype QC; light merge of common sites shared by all cohorts for KING
    relatedness and ancestry PCs (the GWAS itself is per cohort + meta-analysis, see Decisions).
 4. [ ] Expression-prediction models for the phase 3 scores (see "Phase 3: genetically predicted
@@ -31,27 +34,82 @@ that list now and then; details live in the sections below and in `reports/`.
    elastic-net on cis-SNPs with CV. After 3 and the aim 5 classification.
 
 ### Next: aim 5 (MR, `scripts/mr/`)
-1. [~] Age-trend arm (design: "Age-trend arm: design" under aim 5): pilot done, granular random
-   effects chosen (2026-12-16). **Unadjusted trends done** (job 16841035, all genes × 15 folds + fold 0,
-   `results/age_trend/granular/`, calls by `02_age_trend_calls.R`). Fold 0 (3,188 samples, 25,979
-   genes): 3,135 up, 3,370 down, 1,179 non-monotonic, 18,295 no trend (BH 5%). CV folds (~2,650
-   samples): 1,838–2,986 up, 2,006–3,251 down; rep 2 fold 4 lowest (same N: check which
-   individuals it holds out). Fold 0 up / down genes never called the opposite direction in any CV
-   fold; disagreement is significant vs not (median 87% of folds agree, 35–37% agree in all 15).
-   Non-monotonic calls unstable (median 53%; mostly "spline significant, linear slope n.s.").
-   **Deconvolution done** (2026-12-16; see "Cell-type attribution"): BayesPrism proportions for all
-   9,461 samples, `results/deconvolution/bayesprism/proportions_<region>.tsv`. Next:
-   a. checks: proportions by cohort within region; InstaPrism cross-check on anterior cingulate
-      (outlier: .21 exc / .22 inh) and white matter (frontal cortex reference);
-   b. [x] 2026-12-17 `scripts/deconvolution/03_collect_proportions.R` → `results/deconvolution/
-      cell_props_covariates.csv` (neuron, oligodendrocyte, microglia, vascular as proportions;
-      astrocyte = reference; proportions rather than log-ratios, see the deconvolution README).
-      Cohort differences within region are sizeable but absorbed by `substudy_batch`;
-   c. [~] cell-adjusted run, job 16857270 (`results/age_trend/granular_cell/`). 300-gene test:
-      slope r 0.94 with unadjusted, |slope| −8%, 2 / 35 jointly significant genes flip sign.
-      Then `02_age_trend_calls.R` on it and count changed calls;
-   d. refine the non-monotonic rule; check rep 2 fold 4 (lowest call counts at the same N).
-2. [~] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc). NYGC 30× phased panel,
+1. [x] Age-trend arm (design: "Age-trend arm: design" under aim 5; scripts / commands:
+   `scripts/age_trend/README.md`). **Current results: `results/age_trend/granular_v2/` (unadjusted,
+   primary) and `granular_cell_v2/` (cell-adjusted, secondary)**, 2026-12-17. v1 (`granular/`,
+   `granular_cell/`) has the same fits (checked identical) without the spline coefficients; it can be
+   deleted.
+   - **Calls, shape rule** (replaces the slope / Mann–Kendall rule, 2026-12-17). The spline curve's
+     derivative ± SE is evaluated over the core ages 25–87 y. Thresholds: |z| ≥ 3 for a phase; the
+     opposite phase of an up / down gene must have |z| < 2 or be ≤ 0.25 × the main change.
+     - Fold 0 unadjusted: 2,923 up, 3,097 down, 183 non-monotonic (119 fall-then-rise, 64
+       rise-then-fall; turning age median 59, 44% between 50 and 70), 1,481 unclear, 18,295 no trend.
+     - No fold 0 up / down gene is called the opposite direction in any CV fold. Up / down agree in a
+       median of 80–87% of folds.
+     - Fold 0 non-monotonic genes are never up / down in a CV fold (52% non-monotonic, 34% unclear,
+       14% no trend).
+     - The old rule's 1,179 non-monotonic calls became 345 up / down (monotonic, weak linear slope;
+       confirmed in the plots), 685 unclear and 149 non-monotonic.
+   - **Plots** (`granular_v2/plots/trends_{up,down,non_monotonic,unclear,old_rule_nonmono}.png`):
+     - Top up genes are microglial / immune (FPR3, VSIG4, C1QA, MS4A4A, SLC11A1).
+     - Top down genes include neuronal ones (HTR2A, CASK, MCHR1).
+     - "Unclear" holds strong immune up genes with an early (20–45 y) dip driven by the young
+       cohorts, and cohort-banded low-expression genes.
+   - **Within-cohort check** (`05_within_cohort_shapes.R`, fold 0; 2026-12-17). Cohorts cover
+     different ages (NABEC is the only one spanning 20–100), so a pooled bend can be a cohort-level
+     difference. Each phase of the curve is re-estimated from within-cohort slopes only
+     (meta-analysed) and compared with the pooled phase slope.
+     - **Up / down:** the main trend is confirmed in 88% of genes; the within-cohort slope is ~0.9×
+       the pooled one.
+     - **Up / down, contradicted:** 466 genes (231 up, 235 down; 8%). Within cohorts the slope is ~0
+       and incompatible with the pooled one. Only 61% are protein-coding (87% overall): pseudogenes
+       (RPL / RPS, ENO1P2), snoRNAs, miRNA hosts, olfactory receptors. Several sit in a tight
+       GTEx-only band, so they look like a quantification artefact.
+       **Decided: excluded** from the damaging / adaptive classification (call `cohort_driven`).
+     - **Minor phases** (dips, late upturns):
+       - late upturns of down genes: within-cohort slope 0.25× pooled, i.e. mostly not real (so
+         "down" is right);
+       - early dips of up genes: 0.62×, partly real.
+     - **Non-monotonic (183):**
+       - within-cohort slopes are as large as pooled (0.89×) but less precise;
+       - 23 are confirmed in both phases: mostly immune genes (CD86, LYVE1, TLR7, KLHL6, CD180, PLEK)
+         falling in early adulthood and rising after ~48 y; 20 / 23 fall then rise; 91%
+         protein-coding;
+       - 26 contradicted (lncRNAs / miRNA hosts, cohort-banded);
+       - 113 inconclusive.
+     - Plots: `granular_v2/plots/trends_{nonmono_within_confirmed,nonmono_within_contradicted,
+       updown_within_contradicted}.png`.
+   - **Per-fold check and final calls** (2026-12-17; `run_within_cohort.sh` = 05 array + `06_final_calls.R`).
+     Each CV fold uses only its own check. Use `calls_final_full.tsv.gz` (fold 0) and
+     `calls_final_by_fold.tsv.gz` (CV) downstream.
+     - Unadjusted, fold 0: 2,692 up, 2,862 down, 183 non-monotonic, 1,481 unclear, 466 cohort_driven.
+       CV folds: 280–423 cohort_driven each. 0 direction flips. 377 of the fold-0 up / down genes
+       are cohort_driven in ≥ 1 CV fold, so the boundary is soft.
+     - Cell-adjusted, fold 0: 2,341 up, 1,979 down, 211 non-monotonic, 902 cohort_driven.
+       Of these 902: 259 are cohort_driven unadjusted too, 363 were up / down unadjusted.
+       Contradicted genes look alike in both runs (median within / pooled slope 0.2; 16–19% opposite
+       sign). The extra exclusions probably come from cohort-specific cell coefficients in 05
+       absorbing age within cohort.
+     - **Decided (2026-12-17):** unadjusted (`granular_v2`) is primary for the damaging / adaptive
+       classification; cell-adjusted (`granular_cell_v2`) is the sensitivity analysis, and the
+       trend set to pair with cell-type-specific eQTLs later.
+   - **Cell adjustment** (BayesPrism proportions, `scripts/deconvolution/03_collect_proportions.R`):
+     - Fold 0: 2,823 up, 2,399 down, 211 non-monotonic.
+     - 68% of unadjusted up / down genes keep their call (2 of 6,020 flip). The rest mostly become no
+       trend.
+     - `03_adjustment_celltypes.R`: what the adjustment removes is glial, not neuronal.
+       - Lost down genes are oligodendrocyte-enriched (11% vs 5% of stable down genes);
+         oligodendrocyte down-slopes shrink most (median ratio 0.58).
+       - Lost up genes are microglial (33% vs 18%); microglial up-slopes ratio 0.67.
+       - Neuronal down genes shrink ~21%, like the rest. They are as common among lost as among
+         stable down genes.
+   - **rep 2 fold 4** (fewest calls): slopes ~11% weaker than fold 0 (regression slope 0.89 vs
+     0.94–1.0 in the other folds), with the same SEs. Not explained by sample size, age / cohort
+     composition of the training or held-out set, or the SVs (correlation with age ≤ 0.09, partial
+     R² ≤ 0.007 in every fold). Treated as sampling variation; directions are unaffected.
+   - Still open (optional): deconvolution InstaPrism cross-check on anterior cingulate / white
+     matter.
+2. [x] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc). NYGC 30× phased panel,
    503 unrelated EUR, IDs `CHR:BP:REF:ALT`, MAF ≥ 0.01 (`scripts/mr/02a_/02b_ld_reference_*.sh`).
    [x] Built 2026-12-17: 11.26 M variants, 503 samples (see Ongoing / Done).
 3. [ ] Exposure extraction per gene (instruments + ±500 kb window): MetaBrain first, then GTEx
@@ -430,3 +488,8 @@ map. LBP samples with missing ages (274 in November): none left in `sample_metad
 - Reports: `reports/YYYY-MM-DD_<topic>.md`, one per analysis/run, listed in `reports/README.md`.
 - Long downloads run in tmux. Never edit a script while it is running: bash reads scripts
   incrementally, and the LD download died this way on 2026-12-16.
+- `results/` is a symlink to `/scratch/users/gsantamaria/test_large_files/gwas_clock/results`
+  (moved 2026-12-17: home quota). Scripts keep using `results/...` relative to the project root;
+  never hard-code the `/home/.../results` path. Put new large outputs on scratch too.
+  Recreate it in a fresh clone (from the project root):
+  `ln -s /scratch/users/gsantamaria/test_large_files/gwas_clock/results results`
