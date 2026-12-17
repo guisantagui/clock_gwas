@@ -8,16 +8,19 @@ Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.m
 that list now and then; details live in the sections below and in `reports/`.
 
 ### Ongoing
-- [~] **LBP joint genotyping** (`scripts/genotypes/06_lbp_genotype_gvcfs.sh`): 116 / 126 blocks done
-  (2026-12-16); the 15 blocks that failed on the scratch file quota (2026-12-15) resubmitted as job
-  16833850.
-- [~] **LD reference build** (`scripts/mr/02b_ld_reference_build.sh`): download complete, md5 all ok
-  (2026-12-16 22:15); build array 16847820 + merge 16847821 running. Then check
-  `EUR/variant_counts.tsv`.
+- [x] **LBP joint genotyping** (`scripts/genotypes/06_lbp_genotype_gvcfs.sh`): resubmitted blocks
+  (job 16833850) all COMPLETED by 2026-12-17. Outputs checked 2026-12-17: 126 / 126 blocks with
+  vcf + tbi + `.done`, no truncation (BGZF EOF), same 493 samples in every block, variants inside
+  their intervals with no overlaps, 36.4 M PASS SNVs (autosomes 10–18k per Mb, chrX 8.6–10.4k),
+  PASS Ti/Tv 2.20–2.50 in three blocks tested. (The log's "N SNPs" field prints 0: cosmetic.)
+  → step 07 done 2026-12-17 (job 16857296, all 23 chromosomes, 1–5 min each): 35,644,654 biallelic
+  PASS SNVs in `genotypes/lbp/lbp_chr<c>.bcf`. Next: "Next: genotypes" step 2.
+- [x] **LD reference built** 2026-12-17: `.../mr/reference/1kg_grch38/EUR/` (per-chr + merged `all`),
+  503 EUR samples, 11,256,782 variants (8.89 M SNVs, 2.37 M indels; `variant_counts.tsv`). The
+  merge log's ~650k "same position" warnings are split multiallelic sites with distinct IDs (expected).
 
 ### Next: genotypes (phase 2 prerequisite)
-1. [ ] Check the 06 outputs (commands in `scripts/genotypes/README.md`), then
-   `sbatch --array=1-23 scripts/genotypes/07_lbp_standardise.sh`.
+1. [x] 2026-12-17 06 outputs checked; 07 run (35.6 M SNVs, see Ongoing).
 2. [ ] Point `lbp.txt` (step 04) at the joint-genotyped BCF; rerun 04 + `make_sample_map.R` with
    `--gaps results/clock_cv_v4/individual_gaps.csv` (the current sample map, 2026-12-02, predates
    v4: NABEC has `has_gap` = 0 and `keep_nabec.txt` is empty).
@@ -40,13 +43,17 @@ that list now and then; details live in the sections below and in `reports/`.
    9,461 samples, `results/deconvolution/bayesprism/proportions_<region>.tsv`. Next:
    a. checks: proportions by cohort within region; InstaPrism cross-check on anterior cingulate
       (outlier: .21 exc / .22 inh) and white matter (frontal cortex reference);
-   b. new step 3 (`scripts/deconvolution/03_collect_proportions.R`, to write) → one `cell_props` table (missing types = 0; log-ratios vs
-      astrocyte for the sum-to-1 constraint);
-   c. rerun `01_age_trend_array.sh` with `CELL_PROPS` (cell-adjusted, secondary) → count changed calls;
+   b. [x] 2026-12-17 `scripts/deconvolution/03_collect_proportions.R` → `results/deconvolution/
+      cell_props_covariates.csv` (neuron, oligodendrocyte, microglia, vascular as proportions;
+      astrocyte = reference; proportions rather than log-ratios, see the deconvolution README).
+      Cohort differences within region are sizeable but absorbed by `substudy_batch`;
+   c. [~] cell-adjusted run, job 16857270 (`results/age_trend/granular_cell/`). 300-gene test:
+      slope r 0.94 with unadjusted, |slope| −8%, 2 / 35 jointly significant genes flip sign.
+      Then `02_age_trend_calls.R` on it and count changed calls;
    d. refine the non-monotonic rule; check rep 2 fold 4 (lowest call counts at the same N).
 2. [~] LD reference: 1000 Genomes EUR, GRCh38, plink (clumping, coloc). NYGC 30× phased panel,
    503 unrelated EUR, IDs `CHR:BP:REF:ALT`, MAF ≥ 0.01 (`scripts/mr/02a_/02b_ld_reference_*.sh`).
-   Download complete and md5-verified 2026-12-16; build jobs 16847820 / 16847821 (see Ongoing).
+   [x] Built 2026-12-17: 11.26 M variants, 503 samples (see Ongoing / Done).
 3. [ ] Exposure extraction per gene (instruments + ±500 kb window): MetaBrain first, then GTEx
    v10, Bryois, eQTLGen (beta / SE from Z + allele frequencies). All to GRCh38 `CHR:BP:REF:ALT`, REF
    checked against the FASTA; eQTLGen is GRCh37 (lift with the same chain), Bryois build to check.

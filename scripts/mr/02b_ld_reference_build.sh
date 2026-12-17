@@ -44,12 +44,13 @@ mkdir -p "$D"
 T=${SLURM_CPUS_PER_TASK:-4}
 
 # ---- sample list: unrelated 2504 x superpopulation -------------------------
+# (temp files per task, $$: array tasks starting together raced on one .tmp name, 2026-12-16)
 keep=$D/samples.txt
 if [[ ! -s $keep ]]; then
-        grep -v '^#' "$RAW/1000G_2504_high_coverage.sequence.index" | cut -f10 | sort -u > "$D/.unrel.tmp"
+        grep -v '^#' "$RAW/1000G_2504_high_coverage.sequence.index" | cut -f10 | sort -u > "$D/.unrel.tmp.$$"
         awk -v s="$SUPERPOP" 'NR > 1 && $7 == s {print $2}' "$RAW/20130606_g1k_3202_samples_ped_population.txt" |
-                sort -u | comm -12 - "$D/.unrel.tmp" > "$keep.tmp"
-        mv "$keep.tmp" "$keep"; rm -f "$D/.unrel.tmp"
+                sort -u | comm -12 - "$D/.unrel.tmp.$$" > "$keep.tmp.$$"
+        mv "$keep.tmp.$$" "$keep"; rm -f "$D/.unrel.tmp.$$"
 fi
 echo "$SUPERPOP samples: $(wc -l < "$keep")"
 

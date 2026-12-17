@@ -99,8 +99,33 @@ variation), `proportions_<region>_initial.tsv` (first-pass theta), `bayesprism_<
 are per sample and per region, so types absent from a region's reference (e.g. no excitatory
 neurons in caudate) are absent from its file.
 
-## Next
+Run 2026-12-16 (job 16843972): all 19 regions, 9,461 samples, 4.5 min – 1 h 37 min per region;
+results and caveats in `reports/2026-12-16_aim5_inputs_age_trend_deconvolution.md`.
 
-3. Collect the per-region files into one `cell_props.csv` for `01_age_trend.R --cell_props`
-   (types missing in a region = 0; the adjusted age-trend model will need a per-region choice of
-   covariates or a log-ratio transform, since proportions sum to 1).
+## Step 3: collect (done 2026-12-17)
+
+```bash
+Rscript scripts/deconvolution/03_collect_proportions.R   # env r-4.3.1
+```
+
+Outputs in `results/deconvolution/`:
+- `cell_props_all.tsv.gz`: every sample, every type (missing types = 0) + `neuron`.
+- `cell_props_covariates.csv`: `sample_id, astrocyte, neuron, oligodendrocyte, microglia, vascular`,
+  for `01_age_trend.R --cell_props`, which drops the first column (astrocyte) as the reference.
+  - Proportions, not log-ratios: bulk expression is linear in the proportions, and log-ratios blow
+    up on near-zero estimates.
+  - `neuron` = excitatory + inhibitory, because the split is region-specific (striatum has no
+    excitatory neurons).
+  - OPC and ependymal (≤ 0.03) are left in the reference.
+- `cell_props_summary.txt`: means per region and per region × cohort, and η² of cohort within region.
+  Cohort differences are sizeable (e.g. LBP frontal cortex oligodendrocytes 0.32 vs ~0.10; frontal
+  pole microglia η² 0.75). They are absorbed by `substudy_batch` in the age-trend model.
+
+Cell-adjusted age trends: `CELL_PROPS=results/deconvolution/cell_props_covariates.csv
+OUT=results/age_trend/granular_cell sbatch --array=0-15 scripts/age_trend/01_age_trend_array.sh`
+(job 16857270, 2026-12-17).
+
+## Next
+- InstaPrism cross-check on anterior cingulate (outlier .21 exc / .22 inh) and white matter.
+- Disease use (STATUS "Cell-type attribution", use 2): proportions in cases vs controls; gap ~
+  diagnosis with and without proportions.
