@@ -127,10 +127,120 @@ that list now and then; details live in the sections below and in `reports/`.
      - Age-trend genes (fold 0, final calls): ~80% are tested in MetaBrain; cortex eGenes among
        them: up 2,098 / 2,692, down 2,125 / 2,862. The other regions add little (≤ 1,448).
      - Cortex AFR / EAS not used (EUR outcomes and LD panel).
-4. [ ] Pilot: GIP1 × MetaBrain cortex end to end (MR + coloc); fix thresholds (instrument p, F,
+   - [x] **GTEx v10** (2026-12-18, `scripts/mr/03b_exposures_gtex.{R,sh}`): 13 brain tissues from
+     eQTL Catalogue r8, SNPs + indels, A1 = ref, A2 = alt = effect allele, one row per gene–variant
+     pair (rsID duplicates removed). Output `gwas_clock/mr/exposures/gtex_v10/<tissue>/`, sorted and
+     tabix-indexed by variant position (MetaBrain: by gene position); QC in
+     `results/mr/exposures/gtex_v10/`.
+     - Checks: 0 REF mismatches; A2 frequency vs 1000G EUR r ≥ 0.991.
+     - eGenes (BH q of p_beta < 0.05): 1,494 (substantia nigra) – 6,237 (cerebellum); cortex 4,218.
+     - Open (pilot): N from the genotype counts (an / 2) is ~70% of the metadata sample size (cortex
+       205 vs 268). Use beta / SE in coloc (not N-based sdY) until this is understood.
+   - [x] **Exposure-side allele checks 3b / 3c** (2026-12-18, `scripts/mr/03c_exposure_concordance.R`,
+     `results/mr/exposures/concordance/`). Both pass:
+     - 3c: sign of the MetaBrain top eQTL in GTEx, matched regions. Strong stratum (MetaBrain
+       p < 5e-8, GTEx p < 1e-5): 99.7–99.97% agreement, Z correlation 0.95–0.96. GTEx p < 0.05:
+       99.2–99.9%. All MetaBrain eGenes: 85–98% (power). GTEx is inside MetaBrain, so this checks the
+       coding, not independent replication.
+     - The 21 strong discordances are 10 genes (C2orf74 ×8, BCAS4, MRPL19, KLHL24, …) with matching
+       allele frequencies: quantification / annotation differences, not allele errors. Flag them in
+       the MR; don't drop them now.
+     - 3b: ERAP2 rs2248374 G lowers ERAP2 in all 18 datasets (Z −7 to −47).
+     - Check 2 (MR estimates MetaBrain vs GTEx per outcome) needs the MR: pilot.
+   - [ ] Bryois, eQTLGen.
+4. [x] Pilot: GIP1 × MetaBrain cortex end to end (MR + coloc); fix thresholds (instrument p, F,
    clumping r², coloc PP.H4, multiple testing). Run the "MR validation checks" (positive controls,
    MetaBrain–GTEx sign concordance, exposure-side allele checks) here and again on the full run;
    fix the positive-control list with expected signs before running.
+   - **Done (2026-12-19); thresholds proposed, waiting for the user's OK.** Positive controls
+     approved first (MR validation checks section).
+     Design: exposures MetaBrain cortex + GTEx v10 cortex (check 2); outcomes GIP1, AD, PD (AD / PD
+     for the controls); all genes with a SNP at p < 1e-6.
+     - Main setting: instruments p < 5e-8, r² < 0.01 (±500 kb, LD panel, MAF ≥ 0.01, palindromic
+       0.4–0.6 dropped). Wald (k = 1) / IVW (fixed k ≤ 3, multiplicative random k > 3). coloc.abf
+       ±500 kb (default priors). SMR + HEIDI (SMR 1.3.1 defaults). Supported = FDR < 0.05 and
+       PP.H4 ≥ 0.8.
+     - Diagnostics: grid p {5e-8, 1e-6} × r² {0.001, 0.01, 0.1}; coloc also ±1 Mb.
+     - Scripts `scripts/mr/04a–04d` + `pilot_lib.R`; work dir `gwas_clock/mr/pilot/`; results
+       `results/mr/pilot/` (summary in `summary/summary.txt`).
+     - Jobs: 04a 16925186; SMR array 16925196 + chr1 rerun 16925318; MR + coloc array 16925197 +
+       chr1 rerun 16925319. Summary job 16925320 failed on an integer/double `median()` type clash
+       in 04d (fixed with `as.numeric`); rerun interactively, log `logs/mr/pilot/summary_rerun.out`.
+     - Fixed: MetaBrain lists 56 gene–SNP pairs twice on chr1 (NBPF19 segmental duplication,
+       different N). SMR rejected them; the loader now keeps the larger-N row. No other MetaBrain
+       chromosome and no GTEx file has duplicates.
+     - **Results.**
+       - Positive controls: 0 primary FAILs. All 5 primary controls pass in MetaBrain (GRN, ACE →
+         AD; GPNMB, CD38, RAB29 → PD; PP.H4 0.89–1.00). CD38 and GPNMB also pass in GTEx.
+         Secondary: APH1B, CD33 (AD) and CTSB (PD) pass. LRRC37A/2, WDR6, LRRK2 and TMEM163 have
+         the expected sign but no coloc. BIN1 and SPI1 are not instrumented (myeloid eQTLs).
+         HEIDI p < 0.01 for RAB29 (0.008); APH1B 0.037, CTSB 0.015.
+       - Instruments: MetaBrain about 11,000 genes instrumented per outcome (74% k = 1; median F
+         65; none with F < 10). GTEx about 2,700 genes (99% k = 1).
+       - Supported (MetaBrain / GTEx): GIP1 52 / 10, AD 59 / 13, PD 24 / 5. HEIDI p < 0.01 in
+         ≤ 4 supported genes per pair.
+       - Grid: r² 0.001 vs 0.01 is stable (≥ 91% of the main FDR hits recovered; signs agree in
+         all but one gene). r² 0.1 inflates the FDR hits (MetaBrain GIP1 295 → 486) while losing main
+         hits, which points to correlated instruments in IVW. p < 1e-6 instruments 9% more genes in
+         MetaBrain (33% in GTEx) and adds few hits.
+       - Coloc window: ±500 kb vs ±1 Mb nearly identical (e.g. 62 vs 57 genes with PP.H4 ≥ 0.8 for
+         GIP1 MetaBrain, 55 in both).
+       - IVW vs SMR: sign agreement 95% (MetaBrain) and 99% (GTEx) across all instrumented genes;
+         r(b) 0.96–0.99.
+       - Check 2 (MetaBrain vs GTEx, shared instrumented genes): r(Z) 0.82–0.90. Sign agreement
+         of FDR genes 98% (AD), 100% (GIP1), 90% (PD). Supported in either: 100% (29 genes).
+       - Classification preview (GIP1 × MetaBrain × granular_v2 fold 0, up / down genes): 3,045
+         instrumented, 82 FDR < 0.05, 15 supported (damaging 10, adaptive 5). Supported alone is
+         too few genes for a clock.
+     - Proposed thresholds for the full run: keep the main setting (p < 5e-8, r² < 0.01,
+       ±500 kb). Supported = FDR < 0.05 (BH per exposure × outcome) and PP.H4 ≥ 0.8. HEIDI
+       p < 0.01 as a flag, not a filter. Grid / ±1 Mb only as sensitivity on the supported set.
+       - Gene set for the damaging / adaptive clocks (user, 2026-12-20): supported genes
+         (FDR < 0.05 and PP.H4 ≥ 0.8). Stay open until the full run shows how many pass. With a
+         single cross-tissue clock, evidence is pooled across regions (one sign per gene). If the
+         numbers do not support that, consider region-specific clocks (sample counts per region:
+         see below).
+       - Training controls per region (clock v4 rep1 fold 0: 3,188 samples, 977 individuals;
+         checked 2026-12-20):
+         - Frontal cortex 919 samples (752 individuals, 5 cohorts, ages 20–100).
+         - Hippocampus 417 (3 cohorts, 20–97). Caudate 306 (GTEx 259 + ROSMAP 47, 20–89).
+         - Nucleus accumbens, frontal pole, hypothalamus, putamen, anterior cingulate, spinal
+           cord, substantia nigra, amygdala: 130–239 each, almost all GTEx only, ages 20–70
+           (GTEx has no donors over 70).
+         - Temporal cortex, posterior cingulate, STG, IFG, parahippocampal, white matter,
+           parietal: 3–33 each, ages 53–100.
+         - Region-specific clocks: realistic only for frontal cortex, maybe hippocampus. The
+           other regions are single-cohort, ≤ 240 samples, and lack ages > 70.
+         - Per-region age trends: the granular model already stores per-region slopes (fixed +
+           BLUP, `region_slopes_rep1_fold0.tsv.gz`). Among the 5,554 up / down genes, region
+           slope opposite to the pooled slope in 0.3–5.8% of genes per region (highest: spinal
+           cord 5.8%, hippocampus 2.8%, frontal cortex 2.7%). 4,624 genes (83%) have no opposite
+           region. BLUPs are shrunk toward the pooled slope, especially in small regions, so
+           these are lower bounds. Unshrunk per-region fits would be needed for a real test.
+       - Sample overlap for pooling (de Klein 2023 ST1, sheet "eQTL Meta-analysis datasets"; copy
+         in `data/eqtl/metabrain_supp/`): GTEx (v8) EUR donors in each MetaBrain EUR set: cortex
+         125 / 2,683 (5%), cerebellum 118 / 492 (24%), basal ganglia 98 / 208 (47%; rest Braineac),
+         hippocampus 67 / 168 (40%; rest Braineac), spinal cord 47 / 108 (44%; rest TargetALS).
+         The totals match our extracted max N exactly. GTEx v10 brain tissues have N 180–298
+         (metadata). GTEx tissues share donors with each other. MetaBrain vs GTEx is therefore not
+         independent replication outside cortex. Pool per brain region, not per eQTL set.
+       - One MR sign per gene is not assumed (user, 2026-12-20): decide after the full run.
+         Pre-specified check for the full-run summary, per outcome with MetaBrain primary per region:
+         (1) among genes supported in ≥ 2 regions, the share with opposite signs; (2) compared with
+         the same-region technical baseline (cortex MetaBrain vs GTEx: 0–2% opposite among FDR
+         genes for AD / GIP1 in the pilot); (3) for flipped genes, whether the lead / coloc variant
+         is shared; (4) the same table across outcomes (e.g. GIP1 vs AD). Flips near the baseline →
+         one sign per gene, drop the discordant genes. Many confident flips → still one sign per
+         gene, because the clock is a single cross-tissue clock (user, 2026-12-20): drop genes
+         with confident flips as ambiguous and report the flip rate as a limitation.
+         Region-specific signs would need region-specific clocks and region-specific age trends;
+         that is a possible later extension, depending on the per-region sample counts (not
+         checked).
+     - Runtime: 45 tasks, 9.9 CPU-h in total (median 8 min, max 61 min for chr1) for 2 exposures ×
+       3 outcomes. Full run (18 exposure sets × 30 outcomes) scales roughly with exposure size ×
+       outcomes: on the order of several hundred CPU-h. Split arrays by exposure × chr.
+     - Cleanup after the pilot (user): `gwas_clock/mr/pilot/tmp/` (SMR query files, plink subsets),
+       `results/mr/pilot_test/`, `gwas_clock/tmp_claude/smr_test/`.
 5. [ ] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
 6. [ ] Damaging and adaptive clocks (`--gene_universe`); test against disease status, stage, region.
 7. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
@@ -148,12 +258,22 @@ that list now and then; details live in the sections below and in `reports/`.
 - [ ] Optional cleanup (user): `$LBP_DIR/test_pieces`, eQTLGen trans file and duplicate
   `…BonferroniAdded.txt.gz.1`, GTEx `gtex_all.bcf` intermediate, `scripts/genotypes/env_gwas.lock.txt`
   (superseded by `env/gwas.lock.yml`).
+- [ ] Optional cleanup (user): superseded / test outputs:
+  `gwas_clock/mr/exposures_test/`, `results/mr/exposures/{metabrain_test,gtex_test}/`,
+  `results/age_trend/granular_v2/within_cohort_{shapes,slopes}.tsv.gz` + `within_cohort_summary.txt`
+  (replaced by `within_cohort/*_rep1_fold0.*`).
 - [ ] Keep the scratch file count well below the 1,000,000 soft quota (`lfs quota -u gsantamaria
   /mnt/scratch`; was 1,099k on 2026-12-15, ~700k after cleanup).
 
 ### Done recently
 - [x] 2026-12-12 LBP gVCFs verified (493 samples). 2026-12-14 piece-wise joint genotyping validated.
 - [x] 2026-12-14 all outcome / exposure downloads complete; `mr` environment (`env/`).
+- [x] 2026-12-17 per-fold within-cohort check + final age-trend calls (unadjusted primary,
+  cell-adjusted sensitivity); `results/` moved to scratch (symlink).
+- [x] 2026-12-17 MetaBrain exposures (5 EUR sets); 2026-12-18 GTEx v10 exposures (13 tissues) and
+  exposure-side allele checks 3b / 3c (pass).
+- [x] 2026-12-19 positive-control list approved (no GIP1 controls); SMR 1.3.1 installed; MR pilot
+  done: 0 primary positive-control FAILs, check 2 passes (item 4).
 - [x] 2026-12-15 outcome spec + APOE e4 sign checks (`scripts/mr/00_outcome_spec.R`).
 - [x] 2026-12-16 30 outcomes standardised to GRCh38 (`scripts/mr/01_standardise_outcomes.R`); PD (N filter) and
   intelligence (INFO 0.6 on `minINFO`) rerun with per-trait filters.
@@ -278,6 +398,62 @@ damaging / adaptive call is interpreted:
    (PD; risk allele raises expression), the 17q21 MAPT / KANSL1 locus (PD), and established AD
    loci with brain eQTL colocalisation (e.g. BIN1, CD33, ACE, PILRA); keep those whose direction
    is consistent across the literature.
+   **No positive controls for GIP1 or the other ageing composites (decided 2026-12-19).** No gene has
+   an independently established direction of *brain expression* on GIP1. The strongest ageing loci
+   are coding (APOE), act outside brain (LPA), act through behaviour (CHRNA3/5), or have no settled
+   gene and direction (FOXO3, CDKN2B-AS1, HLA). Timmers 2022 gives directions for plasma proteins
+   only (pQTL MR), which can differ from brain mRNA in molecule and tissue, so they cannot act as
+   known answers. Allele coding and MR signs are validated on AD / PD (same harmonisation for every
+   outcome); for GIP1 the sign check is check 2 (MetaBrain vs GTEx cortex). Overlap with Timmers'
+   protein MR hits may be reported descriptively, not as pass / fail.
+   **Positive-control list: APPROVED 2026-12-19** (user: enough controls to verify the pipeline;
+   APH1B missense question and the two unverified PMC IDs stay open, both secondary). All 5 primary
+   controls are cortex eGenes in MetaBrain with 142–833 SNPs at p < 5e-8; SPI1 and BIN1 have none
+   (myeloid eQTLs), checked on the eQTL side only. Expected sign = MR estimate
+   on the disease outcome (+ = higher expression → higher risk). Fixed before any MR is run.
+   Bulk-brain controls (MetaBrain, GTEx):
+
+   | Tier | Gene | Outcome | Expected | Evidence |
+   |---|---|---|---|---|
+   | primary | GPNMB | PD | + | rs199347 risk allele raises GPNMB mRNA in all brain regions (allele-specific expression too); coloc strongest in caudate. Murthy 2017 *Neurogenetics* (doi 10.1007/s10048-017-0514-8); PMC9870036 |; Kia 2021 supp. (`data/eqtl/positive_controls/kia_2021/`) s003: coloc in 17 brain sets (PP.H4 0.76–0.97), eQTL × PD beta at the top coloc SNP + in all 17; FUSION TWAS z +6.3 to +8.6 (s004)
+   | primary | CD38 | PD | − | coloc + TWAS replicated in GTEx brain and a second brain eQTL set (Kia 2021 *JAMA Neurol* 78:464, PMC7851759); MR / coloc: protective (Gu 2023 *npj Parkinson's Dis*, doi 10.1038/s41531-023-00591-0); brain proteome MR: lower CD38 → higher risk |; Kia 2021 supp. (`data/eqtl/positive_controls/kia_2021/`) s003: coloc PP.H4 0.86–1.00 in 6 brain sets (GTEx cortex 1.00), direction − in all 6; TWAS z −9.6 (CMC, s004)
+   | primary | RAB29 (RAB7L1) | PD | + | Kia 2021 supp. (`data/eqtl/positive_controls/kia_2021/`) s003: coloc PP.H4 0.81–1.00 in 10 brain sets (GTEx cortex 0.99, substantia nigra 0.99, cerebellum 1.00), eQTL × PD beta + in all 10; TWAS z +8.1 (CMC, s004) |
+   | primary | GRN | AD | − | Bellenguez 2022 *Nat Genet* supp. (`data/eqtl/positive_controls/bellenguez_2022/41588_2022_1024_MOESM4_ESM.xlsx`): lead rs5848, risk allele T (minor, OR 1.07, ST5) lowers GRN in every brain eQTL set (slope −0.17 to −0.44, ST22); eTWAS z −6.7 to −7.4 in 6 brain panels (ST26); eQTL coloc PP.H4 1.00 Mayo TCX, ROSMAP DLPFC, MSBB BA10, 0.97–0.98 BA36 / BA44 (ST24); not in microglia (MiGA PP.H4 ~0.06) |
+   | primary | ACE | AD | − | cortical ACE eQTL colocalises with AD; MR: higher expression protective (*Neurol Genet* 2022, PMC9425221; Zheng 2025 *Alz Res Ther*, doi 10.1186/s13195-025-01671-4) |
+   | secondary | APH1B | AD | + | Bellenguez 2022 supp.: eTWAS z +7.7 to +9.5 in GTEx cortex / frontal cortex / hippocampus and ROSMAP DLPFC (ST26), but −2.4 in GTEx BA24; coloc PP.H4 1.00 Mayo TCX, 0.999 ROSMAP DLPFC, ≤ 0.46 elsewhere (ST24); no lead-variant eQTL row to cross-check the allele (ST22), and the lead rs117618017 may be a missense variant (to check). Secondary until then |
+   | secondary | CTSB | PD | − | Kia 2021 supp. (`data/eqtl/positive_controls/kia_2021/`) s003: coloc PP.H4 0.86–0.95 in GTEx nucleus accumbens, cerebellum, putamen, caudate (not cortex), direction − in all 4; expression TWAS z −7.5 (CMC), −6.1 (GTEx accumbens) (s004); splicing TWAS mixed signs (s004 / s006, not used). Informative for basal ganglia / cerebellum only |
+   | secondary | TMEM163 | PD | + | Kia 2021 supp. (`data/eqtl/positive_controls/kia_2021/`) s003: coloc PP.H4 0.80 (Braineac FCTX), 0.78 (GTEx hypothalamus), direction + in both; TWAS z +7.1 (CMC), +3.4 (GTEx cerebellum) (s004). Borderline coloc |
+   | secondary | WDR6 | PD | − | Kia 2021 supp. (`data/eqtl/positive_controls/kia_2021/`) s003: coloc PP.H4 0.76–0.96 in 10 brain sets, direction − in all 10; TWAS z −3.4 to −5.4 (s004). Dense 3p21 locus, several candidate genes |
+   | secondary | LRRK2 | PD | + | rs76904798 risk allele T raises LRRK2 in monocytes and microglia, not in other cell types (Langston 2021 bioRxiv 10.1101/2021.01.15.426824; review PMC11492021); may be diluted in bulk brain |
+   | secondary | SPI1 | AD | + | protective rs1057233 G lowers SPI1 in monocytes / macrophages (Huang 2017 *Nat Neurosci* 20:1052, doi 10.1038/nn.4587); myeloid eQTL |
+   | secondary | CD33 | AD | + | protective allele lowers full-length CD33 in brain via exon 2 skipping (PMC3706457; PMC3742922); total mRNA effect inconsistent |
+   | secondary | BIN1 | AD | + | risk insertion raises BIN1 in brain (Chapuis 2013 *Mol Psychiatry*, PMID 23399914); other studies find no or discordant eQTL; signal in a microglial enhancer |
+   | secondary | LRRC37A / LRRC37A2 | PD | − | protective 17q21 sub-haplotypes raise LRRC37A/2 copy number and expression (Bowles 2022 *Mol Neurodegener*, PMC9284779); copy-number region |
+
+   Direction pending: added as controls only if the source papers' tables give a clear direction
+   (TWAS z / MR sign). Otherwise they stay out.
+   - PD: resolved from the Kia 2021 supplementary (2026-12-19; tables above). Direction = sign(eQTL
+     beta × PD beta) at the top coloc SNP, both aligned to the eQTL effect allele (s003), checked
+     against the FUSION TWAS z (s004). Orientation confirmed on GPNMB (+ in all 17 coloc rows, TWAS z
+     > 0) and CD38 (− in all 6, TWAS z < 0). Excluded: TMEM175, SNCA (TWAS z of both signs across
+     models / panels); LRRK2 has no brain coloc in Kia (consistent with a microglia-only eQTL).
+   - AD: APH1B and GRN resolved from the Bellenguez 2022 supplementary (2026-12-19; tables above).
+     TWAS orientation checked on GRN: risk allele × eQTL slope gives the same sign as the eTWAS z, so
+     z > 0 = higher expression → higher risk. Its ST22–ST30 cover only the paper's new loci, so ACE,
+     BIN1, CD33, SPI1, CASS4, CR1, MS4A4E are not in them.
+   - The PMC IDs PMC12187977 and PMC12288883 and the exact PP.H4 values in the candidate tables
+     (user, 2026-12-19) are not verified yet: check before citing.
+
+   Cell-type controls, for the Bryois single-nucleus step (microglia), not bulk: BIN1, CASS4, CR1,
+   MS4A4E (microglia / myeloid coloc), SPI1, LRRK2. Directions to be fixed before that step.
+
+   Dropped: PILRA (AD signal is the G78R missense, not an eQTL; Rathore 2018 *PLoS Genet*,
+   PMC6235402); MAPT / KANSL1 (several genes and haplotypes, no single settled direction).
+
+   Rule: a primary control that is instrumented and colocalises (PP.H4 above the pilot threshold)
+   must have the expected sign. A wrong sign stops the analysis until the cause is found. Secondary
+   controls are reported, and count only if instrumented and colocalised. Not instrumented / no coloc
+   = uninformative, not a failure.
 2. **Cross-source concordance:** for genes instrumented in both MetaBrain and GTEx (same tissue
    where possible: cortex), the MR estimates on each outcome should agree in sign far beyond chance:
    sign concordance among genes significant in either source (binomial test vs 50%), and
@@ -454,7 +630,7 @@ age- / disease-dependent eQTLs, LBP (living tissue) and region-specific validati
 | Genotypes (`scripts/genotypes/`) | Inventory, AMP-AD liftover, GTEx / NABEC prep, sample map with all four cohorts (2026-12-02); LBP re-calling: gVCFs done (12-12), joint genotyping running | sample map must be rerun with v4 gaps (to-do) |
 | QC / KING / PCs | Not started | Per-cohort GWAS + meta-analysis (decided 2026-12-16): no full merge or imputation; light merge of shared common sites for KING / PCs only |
 | GWAS (REGENIE) | Not started | `scripts/gwas/prepare_inptus.sh` is a stub |
-| Aim 5 (MR, `scripts/mr/`) | All outcome and exposure data downloaded; `mr` env; outcome spec; 30 outcomes standardised to GRCh38; age-trend arm unadjusted done (`results/age_trend/granular/`); BayesPrism proportions for all samples (`results/deconvolution/bayesprism/`) | LD reference build running; next: cell-adjusted age trends, exposures |
+| Aim 5 (MR, `scripts/mr/`) | 30 outcomes standardised to GRCh38; LD reference built; final age-trend calls (`results/age_trend/granular_v2/calls_final_*`, cell-adjusted in `granular_cell_v2`); BayesPrism proportions; MetaBrain + GTEx v10 exposures harmonised, allele checks 3b / 3c pass | MR pilot running (GIP1 / AD / PD × MetaBrain + GTEx cortex); then thresholds, full run; Bryois / eQTLGen exposures |
 
 Resolved since the November status (blocking issues for v3, all handled in v4): NABEC out-of-fold
 gaps (`GENOTYPED` passed), top-coded individuals' gaps (`--life_table`), NABEC added to the sample

@@ -50,3 +50,8 @@ cp env/mr.yml env/mr.lock.yml ~/env_yamls/                    # personal copy of
 - 2026-12-16: `deconv` created (5.3 GB). R 4.5.3, Bioconductor 3.22, BayesPrism 2.2.3 and
   InstaPrism 0.1.6 (GitHub, unpinned: compare with `env/deconv_r_packages.tsv` after a rebuild),
   scran 1.40.0. Some suggested packages failed to build (rmarkdown, Seurat); not used.
+- 2026-12-19: SMR 1.3.1 (Zhu et al. 2016 *Nat Genet*; SMR + HEIDI), static Linux binary from the
+  Yang lab (`https://yanglab.westlake.edu.cn/software/smr/download/smr-1.3.1-linux-x86_64.zip`,
+  zip md5 `581e534154303c19cf4c206cab8b0574`), unpacked on scratch, not in an env:
+  `/scratch/users/gsantamaria/test_large_files/gwas_clock/software/smr_download/smr-1.3.1-linux-x86_64/smr`.
+  Reinstall: `wget` the zip into that folder, check the md5, `unzip`.

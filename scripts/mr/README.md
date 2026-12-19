@@ -162,6 +162,36 @@ source. Outputs in `results/mr/exposures/concordance/`: `lead_sign_agreement.tsv
 
 Check 2 (MR estimates of the two sources on each outcome) needs the MR and runs in the pilot.
 
+### Step 4: pilot (MetaBrain + GTEx cortex × GIP1, AD, PD)
+
+```bash
+micromamba activate mr; mkdir -p logs/mr/pilot
+sbatch -c 4 --mem=64G -t 2:00:00 -o logs/mr/pilot/prep_%j.out \
+       --wrap 'eval "$(micromamba shell hook --shell bash)"; micromamba activate mr; Rscript scripts/mr/04a_pilot_prep.R'
+a=$(sbatch --parsable --array=0-43 scripts/mr/04b_pilot_smr.sh)          # SMR + HEIDI, 2 exposures x 22 chr
+b=$(sbatch --parsable --array=0-43 scripts/mr/04c_pilot_mr_coloc.sh)     # MR grid + coloc, ~2-25 min per task
+sbatch --dependency=afterok:$a:$b -c 2 --mem=16G -t 1:00:00 -o logs/mr/pilot/summary_%j.out \
+       --wrap 'eval "$(micromamba shell hook --shell bash)"; micromamba activate mr; Rscript scripts/mr/04d_pilot_summary.R'
+```
+
+- `04a_pilot_prep.R`: per-chromosome outcome files in SMR `.ma` format (SNP = `CHR:BP:REF:ALT`,
+  SMR's A1 = effect allele = our A2) + `outcome_info.tsv` (cc / quant, case fraction, N) in
+  `gwas_clock/mr/pilot/outcomes/`.
+- `04b_pilot_smr.sh` (+ `04b_pilot_qfile.R`): exposure → SMR query file → BESD → `smr` per outcome
+  with the LD panel chromosome. SMR 1.3.1 binary and install record: `env/README.md`.
+  Output `results/mr/pilot/smr/<exposure>/<outcome>_chrN.smr`.
+- `04c_pilot_mr_coloc.R` / `.sh`: per gene, instruments (p < {5e-8, 1e-6}, LD panel,
+  0.01 ≤ FRQ ≤ 0.99, palindromic 0.4–0.6 dropped, ±500 kb, greedy clumping at r² < {0.001, 0.01, 0.1}
+  with plink LD), Wald / IVW, coloc.abf at ±500 kb and ±1 Mb. Output
+  `results/mr/pilot/mr_coloc/<exposure>/chrN_{mr,coloc}.tsv`.
+- `pilot_lib.R`: exposure loader shared by 04b / 04c (common columns; MetaBrain gene position for
+  both sources; duplicated gene–SNP rows, MetaBrain chr1 only, collapsed to the larger N).
+- `04d_pilot_summary.R`: diagnostics, FDR, positive controls (rule in STATUS), MetaBrain vs GTEx
+  MR concordance (check 2), damaging / adaptive preview on GIP1 → `results/mr/pilot/summary/`.
+
+Main setting: p < 5e-8, r² < 0.01, coloc ±500 kb; supported = FDR < 0.05 and PP.H4 ≥ 0.8. Temporary
+files in `gwas_clock/mr/pilot/tmp/` can be deleted after the run.
+
 ### Next (not written yet)
 
 1. Exposure extraction for Bryois, eQTLGen.
@@ -179,3 +209,8 @@ Check 2 (MR estimates of the two sources on each outcome) needs the MR and runs 
 | `03a_exposures_metabrain.R` / `.sh` | MetaBrain EUR sets → harmonised per-chromosome exposure files + gene tables (SLURM array, `GENES=1`) |
 | `03b_exposures_gtex.R` / `.sh` | GTEx v10 brain tissues → harmonised per-chromosome exposure files + gene tables (SLURM array, `GENES=1`) |
 | `03c_exposure_concordance.R` | MetaBrain vs GTEx eQTL sign agreement; canonical eQTL (ERAP2) check |
+| `04a_pilot_prep.R` | pilot: outcome `.ma` files per chromosome + outcome info |
+| `04b_pilot_smr.sh` / `04b_pilot_qfile.R` | pilot: SMR + HEIDI (SLURM array, exposure × chromosome) |
+| `04c_pilot_mr_coloc.R` / `.sh` | pilot: Wald / IVW MR grid + coloc (SLURM array) |
+| `04d_pilot_summary.R` | pilot: diagnostics, FDR, positive controls, check 2, classification preview |
+| `pilot_lib.R` | shared exposure loader (sourced) |
