@@ -86,9 +86,85 @@ position and alleles, not rsID. Output in
 `variant_counts.tsv`. `SUPERPOP=AFR` etc. builds another ancestry the same way; `MAF=` changes the
 threshold. Autosomes only (chrX not used for cis-eQTL MR).
 
+### Step 3a: MetaBrain cis-eQTL exposures
+
+```bash
+mkdir -p logs/mr/exposures
+j=$(sbatch --parsable --array=0-109 scripts/mr/03a_exposures_metabrain.sh)   # 5 sets x 22 chr, ~1-2 min each
+sbatch --dependency=afterok:$j --export=ALL,GENES=1 scripts/mr/03a_exposures_metabrain.sh   # gene tables + summaries
+```
+
+Input: MetaBrain 2021-07-23 release (de Klein et al. 2023), GRCh38, SNVs only, the 5 EUR sets
+(cortex, cerebellum, basalganglia, hippocampus, spinalcord). Cortex AFR / EAS are downloaded but not
+used (outcomes and LD panel are EUR). Array task t: set `t / 22` in that order, chromosome `t % 22 + 1`;
+`SETS="cortex"` restricts, `FORCE=1` redoes finished tasks.
+
+MetaBrain lists alleles as `X/Y` with Y the effect allele, but X is not always the GRCh38 reference
+(Y is in ~10% of rows). The script sets the alleles from the FASTA, as for the outcomes: **A1 = GRCh38
+reference, A2 = effect allele**; BETA, Z and FRQ (A2 frequency) are flipped where needed, and rows
+where neither allele is the reference are dropped (~0.02%, e.g. chr21:10.37 Mb). ID = `CHR:BP:A1:A2`
+(the LD panel key). All tested SNP-gene pairs are kept (MetaBrain's whole cis window); window size,
+instrument thresholds and clumping are fixed in the pilot.
+
+Output in `/scratch/users/gsantamaria/test_large_files/gwas_clock/mr/exposures/metabrain/<set>/`:
+- `chrN.tsv.gz` (+ `.tbi`): columns `CHR GENE_POS GENE SYMBOL STRAND BP DIST ID SNP A1 A2 FRQ BETA SE
+  Z P N N_DATASETS IN_LDREF` (GENE = Ensembl ID without version, SNP = rsID or NA, DIST = BP −
+  GENE_POS, IN_LDREF = ID in the 1000 Genomes EUR panel). Sorted by gene and indexed on GENE_POS like
+  the MetaBrain files, so one gene is
+  `tabix chr19.tsv.gz 19:44905791-44905791 | awk '$3 == "ENSG00000130203"'` (APOE).
+- `genes.tsv.gz`: one row per gene. MetaBrain's top eQTL (harmonised, `TOP_*`), permutation p,
+  q-value, nominal p threshold, `EGENE` (q < 0.05), and SNPs tested / in the LD panel / p < 5e-8.
+
+QC in `results/mr/exposures/metabrain/<set>/`: `chrN_qc.tsv` (REF match, flips, A2 frequency vs
+1000 Genomes EUR ALT frequency for palindromic and other SNPs, APOE e4 rs429358 frequency ≈ 0.14),
+`chrN_genes.tsv`, and `summary.txt`. The summary also checks that the top SNP per gene in the
+chromosome files is TopEffects' top SNP with the same beta, and how many of the final age-trend
+genes are eGenes.
+
+### Step 3b: GTEx v10 brain cis-eQTL exposures
+
+```bash
+j=$(sbatch --parsable --array=0-285 scripts/mr/03b_exposures_gtex.sh)      # 13 tissues x 22 chr, ~1 min each
+g=$(sbatch --parsable --dependency=afterok:$j --export=ALL,GENES=1 -t 04:00:00 scripts/mr/03b_exposures_gtex.sh)
+```
+
+Input: eQTL Catalogue r8, GTEx v10 (study QTS000015), gene-level datasets of the 13 brain tissues
+(`<QTD>.all.tsv.gz` + `.permuted.tsv.gz`; tissue → QTD table in the R script). Needs 03a first: each
+task also writes the GTEx rows at the MetaBrain top eQTLs (`chrN_mb_leads.tsv`, input of 3c).
+GRCh38; `ref` / `alt` with beta for `alt`, so A1 = ref (checked against the FASTA), **A2 = alt =
+effect allele**. SNPs and indels are kept (indels ~7%). eQTL Catalogue repeats a variant once per
+rsID: one row per gene-variant pair is kept. FRQ = ac / an (all GTEx ancestries), N = an / 2: ~205 in
+cortex, below the metadata sample size (268), so use N from the file.
+
+Output in `/scratch/users/gsantamaria/test_large_files/gwas_clock/mr/exposures/gtex_v10/<tissue>/`:
+- `chrN.tsv.gz` (+ `.tbi`): `CHR BP GENE ID SNP A1 A2 FRQ BETA SE Z P N TYPE IN_LDREF`. **Sorted and
+  indexed by variant position** (MetaBrain: by gene position). One gene: take `WIN_LO`/`WIN_HI` from
+  `genes.tsv.gz`, `tabix chrN.tsv.gz N:WIN_LO-WIN_HI`, filter GENE.
+- `genes.tsv.gz`: `GENE CHR WIN_LO WIN_HI MEDIAN_TPM EGENE QVAL P_BETA P_PERM LEAD_ID LEAD_BETA LEAD_P`
+  + SNP counts. eQTL Catalogue gives no q-value: QVAL = BH over the beta-approximated permutation p.
+
+QC: `results/mr/exposures/gtex_v10/<tissue>/{chrN_qc.tsv, summary.txt}`.
+
+### Step 3c: exposure-side allele checks (MetaBrain vs GTEx)
+
+```bash
+micromamba activate mr
+Rscript scripts/mr/03c_exposure_concordance.R       # minutes; after 03a and 03b
+```
+
+STATUS "MR validation checks" 3c and 3b. (3c) The MetaBrain top eQTL of every gene is looked up in
+every GTEx tissue and the signs of the two A2 betas compared: strata *strong* (MetaBrain p < 5e-8,
+GTEx p < 1e-5; should be ~100%), *nominal* (GTEx p < 0.05) and *egene_all*; agreement, binomial p,
+Z correlation; `matched` marks the same region. GTEx is one of MetaBrain's datasets, so this measures
+coding, not independent replication. (3b) ERAP2 rs2248374: the G allele must lower ERAP2 in every
+source. Outputs in `results/mr/exposures/concordance/`: `lead_sign_agreement.tsv`,
+`discordant_strong_matched.tsv`, `canonical_eqtls.tsv`, `summary.txt`.
+
+Check 2 (MR estimates of the two sources on each outcome) needs the MR and runs in the pilot.
+
 ### Next (not written yet)
 
-1. Exposure extraction per gene (MetaBrain, GTEx v10, Bryois, eQTLGen).
+1. Exposure extraction for Bryois, eQTLGen.
 2. MR (Wald / IVW, SMR + HEIDI), colocalisation, classification.
 
 ## Scripts
@@ -100,3 +176,6 @@ threshold. Autosomes only (chrX not used for cis-eQTL MR).
 | `01_standardise_outcomes.R` / `.sh` | one outcome → GRCh38 project format (SLURM array over the spec) |
 | `02a_ld_reference_download.sh` | download the 1000 Genomes GRCh38 phased panel (access node) |
 | `02b_ld_reference_build.sh` | plink LD reference per chromosome + merged (SLURM array, `MERGE=1`) |
+| `03a_exposures_metabrain.R` / `.sh` | MetaBrain EUR sets → harmonised per-chromosome exposure files + gene tables (SLURM array, `GENES=1`) |
+| `03b_exposures_gtex.R` / `.sh` | GTEx v10 brain tissues → harmonised per-chromosome exposure files + gene tables (SLURM array, `GENES=1`) |
+| `03c_exposure_concordance.R` | MetaBrain vs GTEx eQTL sign agreement; canonical eQTL (ERAP2) check |

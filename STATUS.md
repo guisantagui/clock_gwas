@@ -115,6 +115,18 @@ that list now and then; details live in the sections below and in `reports/`.
 3. [ ] Exposure extraction per gene (instruments + ±500 kb window): MetaBrain first, then GTEx
    v10, Bryois, eQTLGen (beta / SE from Z + allele frequencies). All to GRCh38 `CHR:BP:REF:ALT`, REF
    checked against the FASTA; eQTLGen is GRCh37 (lift with the same chain), Bryois build to check.
+   - [x] **MetaBrain** (2026-12-17, `scripts/mr/03a_exposures_metabrain.{R,sh}`): 5 EUR sets, all
+     tested SNP–gene pairs (±1 Mb), A1 = GRCh38 REF, A2 = effect allele (MetaBrain's effect allele is
+     the REF in 13–28% of rows: flipped). Output `gwas_clock/mr/exposures/metabrain/<set>/`, QC in
+     `results/mr/exposures/metabrain/`.
+     - Checks pass in every set: ≥ 99.92% of rows match the FASTA; A2 frequency vs 1000G EUR
+       r ≥ 0.993 (palindromic too); APOE e4 frequency 0.14–0.16; top SNP per gene = TopEffects
+       (mismatches are exact |Z| ties).
+     - eGenes (q < 0.05): cortex 16,137, cerebellum 10,561, basal ganglia 1,876, hippocampus 1,264,
+       spinal cord 998.
+     - Age-trend genes (fold 0, final calls): ~80% are tested in MetaBrain; cortex eGenes among
+       them: up 2,098 / 2,692, down 2,125 / 2,862. The other regions add little (≤ 1,448).
+     - Cortex AFR / EAS not used (EUR outcomes and LD panel).
 4. [ ] Pilot: GIP1 × MetaBrain cortex end to end (MR + coloc); fix thresholds (instrument p, F,
    clumping r², coloc PP.H4, multiple testing). Run the "MR validation checks" (positive controls,
    MetaBrain–GTEx sign concordance, exposure-side allele checks) here and again on the full run;
