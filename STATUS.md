@@ -243,6 +243,36 @@ that list now and then; details live in the sections below and in `reports/`.
        `results/mr/pilot_test/`, `gwas_clock/tmp_claude/smr_test/`.
 5. [ ] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
 6. [ ] Damaging and adaptive clocks (`--gene_universe`); test against disease status, stage, region.
+   - Plan for region differences with the single whole-brain clock (agreed 2026-12-20). This
+     tests deviations of each region from the global healthy-ageing trajectory, not
+     region-specific ageing mechanisms.
+     1. Age gap per region × disease (main): apply the clock (overall, damaging, adaptive) to all
+        samples; gap ~ disease × region + sex + batch + RIN + (1 | individual). The
+        disease × region terms show where the healthy-ageing programme is accelerated (e.g. AD
+        hippocampus vs AD frontal cortex; PD substantia nigra / putamen). Extend to stage (Braak,
+        CERAD) within region.
+     2. Damaging vs adaptive clocks per region: same model. Shows whether a region's acceleration
+        is damage or compensation. The gene sets are the same in every region, so regions stay
+        comparable.
+     3. Within-person comparisons: donors with several regions (mostly GTEx, some ROSMAP / MSBB).
+        Shows which region is oldest relative to the others in the same person, removing
+        person-level confounders (genetics, PMI, agonal state). Mainly a healthy baseline, since
+        GTEx has few disease cases.
+   - Caveats:
+     - Centre gaps within region on the controls (region baselines differ), otherwise
+       systematic over- / under-prediction of a region looks like acceleration.
+     - Region and cohort are entangled for disease (AD mainly ROSMAP / MSBB / Mayo in specific
+       regions; PD regions possibly from one cohort): disease × region is partly
+       disease × cohort. Compare within cohort where possible.
+     - Disease samples per region × diagnosis × cohort not tabulated yet: decides which cells are
+       testable.
+   - Secondary (region-specific ageing, beyond deviations from the global trajectory):
+     - Per-region age trends with unshrunk per-region fits of the up / down genes (at least
+       frontal cortex, hippocampus, caudate). The current BLUP region slopes are shrunk, so they
+       are lower bounds on region differences (see item 4).
+     - Frontal cortex and hippocampus clocks (the only regions with enough samples, cohorts and
+       age range; see item 4), with damaging / adaptive versions from region-specific MR
+       (MetaBrain cortex / hippocampus) and region-specific age-trend signs.
 7. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
    coverage check, readouts, DrugAge enrichment.
 
