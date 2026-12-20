@@ -15,10 +15,10 @@
 #   1..15  -> rep ceil(t / 5), fold ((t - 1) mod 5) + 1 (CV folds)              #
 # Needs 01 (with spline coefficients, i.e. the _v2 runs) and 02 on DIR.       #
 # From the project root (env r-4.3.1):                                        #
-#   sbatch --array=0-15 --export=ALL,DIR=results/age_trend/granular_v2 \      #
+#   sbatch --array=0-15 --export=ALL,DIR=results/age_trend/clock_v5/granular \      #
 #          scripts/age_trend/05_within_cohort_array.sh                         #
 # Env: DIR (01 / 02 output dir; required), CELL_PROPS (same as for the 01 run #
-# of DIR: cell-adjusted runs), CLOCK_DIR (results/clock_cv_v4), FORCE=1.      #
+# of DIR: cell-adjusted runs), CLOCK_DIR (results/clock_cv_v5), FORCE=1.      #
 # Then: Rscript scripts/age_trend/06_final_calls.R --dir $DIR                 #
 # (run_within_cohort.sh submits both, 06 after the array).                   #
 ################################################################################
@@ -26,7 +26,7 @@ conda activate r-4.3.1
 set -euo pipefail
 
 DIR=${DIR:?set DIR to the 01 / 02 output directory}
-CLOCK_DIR=${CLOCK_DIR:-results/clock_cv_v4}
+CLOCK_DIR=${CLOCK_DIR:-results/clock_cv_v5}
 t=${SLURM_ARRAY_TASK_ID:?run as an array job}
 if (( t == 0 )); then rep=1; fold=0
 else rep=$(( (t - 1) / 5 + 1 )); fold=$(( (t - 1) % 5 + 1 )); fi

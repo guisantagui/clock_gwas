@@ -9,7 +9,14 @@ default micromamba location (`~/.mambarc`: `/work/projects/car_t_methylome/softw
 | `mr` | `scripts/mr/` (aim 5: MR, colocalisation, sumstats standardisation) | `env/mr.yml` + `env/mr_post_install.R` | `env/mr.lock.yml` + `env/mr_r_packages.tsv` |
 | `deconv` | `scripts/deconvolution/` (BayesPrism / InstaPrism cell-type deconvolution) | `env/deconv.yml` + `env/deconv_post_install.R` | `env/deconv.lock.yml` + `env/deconv_r_packages.tsv` |
 
-The clock and age-trend scripts use the conda env `r-4.3.1` (`~/miniconda3/envs`), not a micromamba env.
+The clock, age-trend and test-clock scripts (`scripts/clock_cv/`, `scripts/age_trend/`,
+`scripts/mr/06b`) use the conda env `r-4.3.1` (`~/miniconda3/envs`; R 4.3.1), not a micromamba env.
+It predates this project, and most of its R packages were installed from R, not conda. Snapshot
+(2026-12-20): `env/r-4.3.1.lock.yml` (`conda env export`) and `env/r-4.3.1_r_packages.tsv` (all 519 R
+packages with version and repository; key ones: glmnet 4.1-8, SmartSVA 0.1.3, sva 3.50.0, lme4
+1.1-35.1, data.table 1.14.8, argparser 0.7.1). There is no rebuild recipe: to recreate, create the
+conda env from the lock and install the missing packages at the listed versions (e.g.
+`remotes::install_version`). Refresh both files after installing anything.
 `scripts/deconvolution/01_build_reference.py` uses the existing micromamba env `scrna_env` (anndata).
 
 Lock files are `.yml`, not `.txt`: `.gitignore` excludes `*.txt`.

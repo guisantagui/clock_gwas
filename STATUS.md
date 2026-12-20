@@ -1,6 +1,6 @@
 # Project status: brain clock age-acceleration GWAS
 
-_Last updated: 2026-12-16 evening (age-trend arm, deconvolution, LD reference; day report: [2026-12-16](reports/2026-12-16_aim5_inputs_age_trend_deconvolution.md))._ Short, living summary of where the project stands.
+_Last updated: 2026-12-20 evening (clock v5, full MR run, classification outcomes, test damaging / adaptive clocks, README review; day report: [2026-12-20](reports/2026-12-20_clock_v5_full_mr_test_clocks.md); 2026-12-17 to 2026-12-19 only in this file)._ Short, living summary of where the project stands.
 Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.md).
 
 ## To do (in order; update as we go)
@@ -31,6 +31,21 @@ that list now and then; details live in the sections below and in `reports/`.
     switch between up and down (the changes are to and from no_trend / unclear). Unshrunk region
     trends v5: heterogeneity FDR < 0.05 in 50% of genes; 119 genes with ≥ 1 region confidently
     opposite (v4 133). Still to check: gaps.
+  - Age-trend script defaults switched to v5 (2026-12-20): `--clock_dir results/clock_cv_v5`,
+    `--dir results/age_trend/clock_v5/granular` (cell: `.../granular_cell`). The v5 age trends
+    themselves were computed by `run_pipeline.sh` on 2026-12-20 (all 16 folds, within-cohort
+    checks, final calls, region trends, plots, cell types; both versions).
+  - **Gaps v5 vs v4 (checked 2026-12-20; v4 = `gaps_2026-12-16`, same 03 code, spline df 4 by
+    BIC in both).** 2,803 individuals in both; the 10 dropped had only spinal cord (all
+    genotyped; 4 controls, 6 cases). has_genomics identical. Individual gaps r = 0.965–0.972
+    (genotyped 0.967 for `gap_blup`, Spearman 0.956); median |change| 0.6 y (`gap_blup`), 95th
+    percentile 2.0 y; SD 3.76 → 3.67. The 194 individuals who lost a spinal cord sample change
+    about as much as the others (r 0.94). Most of the change is fold reshuffling, not spinal cord:
+    removing the samples reshuffled the CV folds (same fold label for 28% of individuals, chance
+    20%), so each individual is predicted by different models. Case − control `gap_blup` per
+    cohort barely moves (Mayo 2.58 → 2.44, MSBB 1.22 → 1.44, LBP 2.07 → 1.97, GTEx 0.89 → 0.92,
+    ROSMAP −0.12 → 0.07); pooled cases vs controls 1.13 (p 2e-6) → 1.18 (p 4e-7). **v5 gaps are
+    the GWAS phenotype from now on.** Script: `scripts/clock_cv/compare_gaps.R <old> <new>`.
   - Clock job 16932804 (`results/clock_cv_v5/`; v4 took 43 min). 16932798 was cancelled:
     `sbatch --export=...,EXCLUDE_REGIONS=a,b` splits on the comma, so export the variable from
     the shell.

@@ -33,7 +33,7 @@
 #   summary_<tag>.txt, run_info_<tag>.txt                                      #
 #                                                                              #
 # Usage (project root, env r-4.3.1):                                          #
-#   Rscript scripts/age_trend/07_region_trends.R --dir results/age_trend/granular_v2 --cores 32 #
+#   Rscript scripts/age_trend/07_region_trends.R --dir results/age_trend/clock_v5/granular --cores 32 #
 #   ... --max_age 70                                                           #
 ################################################################################
 
@@ -50,8 +50,8 @@ proj_scripts <- file.path((function() {
 source(file.path(proj_scripts, "clock_cv", "cv_utils.R"))
 
 p <- arg_parser("Per-region age trends without shrinkage for the up / down genes.")
-p <- add_argument(p, "--dir", help = "Age-trend run (01 / 06 outputs).", default = "results/age_trend/granular_v2")
-p <- add_argument(p, "--clock_dir", help = "Cross-fitting run.", default = "results/clock_cv_v4")
+p <- add_argument(p, "--dir", help = "Age-trend run (01 / 06 outputs).", default = "results/age_trend/clock_v5/granular")
+p <- add_argument(p, "--clock_dir", help = "Cross-fitting run.", default = "results/clock_cv_v5")
 p <- add_argument(p, "--rep", help = "Repeat.", default = 1L)
 p <- add_argument(p, "--fold", help = "Fold (0 = final model, all controls).", default = 0L)
 p <- add_argument(p, "--region_map", help = "tissue -> region -> macro_region.",

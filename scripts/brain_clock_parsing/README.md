@@ -214,3 +214,20 @@ This curation/parsing pipeline can be divided in the following steps:
 **Script**: `filt_dataset.R`.
 
 **Output**: Unless specified, `merged_counts.csv` and `merged_metdat.csv` will be overwritten.
+## Other files in this folder (not run by `dataset_parsing.sh`)
+Carried over from the original brain clock project. Their paths point to the laptop layout
+(`/Users/.../brain_clock/...`), so they do not run here as they are.
+- `amp_ad_metadata_parsing.R` (step 1.1) is in `scripts/homogenize_metadata/`, not in this folder.
+- `ADKnowMetDatExplor.R`: exploration of AD Knowledge Portal metadata (AMP-AD Diverse Cohorts).
+- `merge_combDB_wTBI_and_111.R`, `merge_combDB_wTBI_and_111_and_sc.R`: earlier versions of step 8.1
+  (merge with the perturbation counts, without / with the ageAnno pseudobulk).
+- `preproc_log2QuantNorm.R`, `preproc_log2QuantNorm_wSC.R`: log2 + quantile normalisation and
+  low-expression filters of the merged data (published clock preprocessing; the cross-fitting in
+  `scripts/clock_cv/` redoes this per fold).
+- `svaMod_newDataCorr_prototype.R`: prototype of a model that predicts surrogate variables for new
+  samples (superseded by the per-sample SV projection in `scripts/clock_cv/cv_utils.R`).
+- `GSE254569/`: download of GSE254569 FASTQs and h5ad → Seurat conversion (with logs), plus a check
+  of cell-type proportions vs age.
+
+The cross-fitted clock (`scripts/clock_cv/`) reads the counts written by
+`scripts/parse_counts/parse_counts.R` (`results/counts_parsed/`), not the outputs of step 8.

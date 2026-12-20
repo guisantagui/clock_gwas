@@ -39,14 +39,14 @@
 # --tag adds a suffix to the output names (to compare rules).                 #
 #                                                                              #
 # Usage (env r-4.3.1): Rscript scripts/age_trend/02_age_trend_calls.R \        #
-#                          --dir results/age_trend/granular_v2                 #
+#                          --dir results/age_trend/clock_v5/granular                 #
 ################################################################################
 suppressPackageStartupMessages({
         library(argparser)
         library(data.table)
 })
 p <- arg_parser("Per-gene age-trend calls from the per-fold age-trend fits.")
-p <- add_argument(p, "--dir", help = "Output directory of 01_age_trend.R.", default = "results/age_trend/granular")
+p <- add_argument(p, "--dir", help = "Output directory of 01_age_trend.R.", default = "results/age_trend/clock_v5/granular")
 p <- add_argument(p, "--fdr", help = "BH-FDR threshold on the spline LRT.", default = 0.05)
 p <- add_argument(p, "--slope_p", help = "Linear slope p threshold for a clear direction.", default = 0.05)
 p <- add_argument(p, "--mk_p", help = "Mann-Kendall p threshold per age segment.", default = 0.05)

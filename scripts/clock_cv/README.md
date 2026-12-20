@@ -39,10 +39,21 @@ Inputs (from `scripts/parse_counts/parse_counts.R` and the HPC notebook):
      reuse the outer fold's preprocessing.
 - `--fold 0` trains the released clock on all eligible controls; `clock.rds` holds everything
   needed to apply it (genes, QN target, SVA projection, glmnet fit).
+- `--features <tsv>` (added 2026-12-20; columns `gene`, optional `penalty`): preprocessing (filter,
+  QN, SVA) still uses all genes, but the elastic net only sees these genes, with these glmnet
+  penalty factors. Used for the damaging / adaptive test clocks (`scripts/mr/06b_test_clocks.sh`).
+  Unlike `--gene_universe`, which restricts the genes before QN and SVA. `--cache_dir` reuses the
+  counts cache of another run (default `<outdir>/cache`). Without these options the script
+  behaves as before.
 
 ## Run
 ```bash
-bash scripts/clock_cv/launch_cv.sh            # K=5, N_REP=3, 3 folds in parallel
+bash scripts/clock_cv/launch_cv.sh            # K=5, N_REP=3, PARALLEL=8 folds at a time, CORES=2 each
+# as one SLURM job (how v4 / v5 were run; inputs and settings are env variables, see the header):
+export EXCLUDE_REGIONS=cerebellum,spinal_cord
+sbatch --export=ALL,OUTDIR=results/clock_cv_v5 --job-name=clock_cv_v5 \
+       --output=results/clock_cv_v5/clock_cv.out --error=results/clock_cv_v5/clock_cv.err \
+       scripts/clock_cv/launch_cv.sh
 ```
 or step by step:
 ```bash
@@ -56,9 +67,14 @@ Recompute only the gaps of an existing run (no refitting), into a separate folde
 sbatch --export=ALL,OUTDIR=results/clock_cv_v4,WRITE_DIR=results/clock_cv_v4/gaps_2026-12-16 \
        scripts/clock_cv/recompute_gaps.sh
 ```
+Compare the gaps of two runs: `Rscript scripts/clock_cv/compare_gaps.R <old individual_gaps.csv> <new individual_gaps.csv>`.
+
 For a quick check, add `--debug_n_genes 600 --debug_n_train 300 --n_sv 3 --outdir results/clock_cv_debug` to 02.
 
-## Outputs (`results/clock_cv/`)
+## Outputs (`results/clock_cv/` by default; runs: `results/clock_cv_v4/` (cerebellum excluded),
+`results/clock_cv_v5/` (cerebellum + spinal cord excluded, current from 2026-12-20); each has
+`run_info.txt` with the command, input md5s and a `code/` snapshot, written by hand at submission:
+`launch_cv.sh` does not write them)
 - `folds.csv`, `folds_summary.txt`: fold assignment, counts by role/fold, 90+ among genotyped, genotyped N per region
 - `rep<r>/fold<k>/`: `predictions.csv`, `coefficients.csv`, `tuning.csv`, `clock.rds`, `log.txt`
 - `sample_gaps.csv`: OOF predicted age (mean over repeats), `gap_raw`, `gap_resid`

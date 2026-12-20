@@ -19,12 +19,12 @@
 suppressPackageStartupMessages({library(argparser); library(data.table); library(Matrix)})
 
 p <- arg_parser("Cell types of genes whose age-trend call changes with cell adjustment")
-p <- add_argument(p, "--unadj", help = "unadjusted calls_full", default = "results/age_trend/granular_v2/calls_full.tsv.gz")
-p <- add_argument(p, "--adj", help = "cell-adjusted calls_full", default = "results/age_trend/granular_cell_v2/calls_full.tsv.gz")
+p <- add_argument(p, "--unadj", help = "unadjusted calls_full", default = "results/age_trend/clock_v5/granular/calls_full.tsv.gz")
+p <- add_argument(p, "--adj", help = "cell-adjusted calls_full", default = "results/age_trend/clock_v5/granular_cell/calls_full.tsv.gz")
 p <- add_argument(p, "--ref", help = "reference region directory",
                   default = "/scratch/users/gsantamaria/test_large_files/gwas_clock/deconvolution/reference/frontal_cortex")
 p <- add_argument(p, "--min_cp10k", help = "min max-type mean CP10k to count as expressed", default = 0.1)
-p <- add_argument(p, "--out", help = "output directory", default = "results/age_trend/granular_cell_v2")
+p <- add_argument(p, "--out", help = "output directory", default = "results/age_trend/clock_v5/granular_cell")
 a <- parse_args(p)
 
 # ---- reference profiles ----------------------------------------------------------

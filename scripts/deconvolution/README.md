@@ -124,6 +124,8 @@ Outputs in `results/deconvolution/`:
 Cell-adjusted age trends: `CELL_PROPS=results/deconvolution/cell_props_covariates.csv
 OUT=results/age_trend/granular_cell sbatch --array=0-15 scripts/age_trend/01_age_trend_array.sh`
 (job 16857270, 2026-12-17).
+Current cell-adjusted runs: `results/age_trend/granular_cell_v2` (clock v4) and
+`results/age_trend/clock_v5/granular_cell` (clock v5, from `scripts/age_trend/run_pipeline.sh`).
 
 ## Next
 - InstaPrism cross-check on anterior cingulate (outlier .21 exc / .22 inh) and white matter.

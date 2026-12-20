@@ -21,7 +21,7 @@
 #                       non-monotonic that the shape rule calls up / down     #
 #                                                                              #
 # Usage (from the project root; env r-4.3.1; needs ~64 GB for the counts):    #
-#   Rscript scripts/age_trend/04_plot_trends.R --dir results/age_trend/granular_v2 \
+#   Rscript scripts/age_trend/04_plot_trends.R --dir results/age_trend/clock_v5/granular \
 #       --old_calls results/age_trend/granular/calls_full.tsv.gz --n 12        #
 ################################################################################
 suppressPackageStartupMessages({
@@ -35,13 +35,13 @@ proj_scripts <- file.path((function() {
 source(file.path(proj_scripts, "clock_cv", "cv_utils.R"))
 
 p <- arg_parser("Plot age trends of top genes per call")
-p <- add_argument(p, "--dir", help = "01 / 02 output directory (calls_full.tsv.gz, spline_basis_*.rds)", default = "results/age_trend/granular_v2")
-p <- add_argument(p, "--clock_dir", help = "cross-fitting run", default = "results/clock_cv_v4")
+p <- add_argument(p, "--dir", help = "01 / 02 output directory (calls_full.tsv.gz, spline_basis_*.rds)", default = "results/age_trend/clock_v5/granular")
+p <- add_argument(p, "--clock_dir", help = "cross-fitting run", default = "results/clock_cv_v5")
 p <- add_argument(p, "--rep", help = "repeat", default = 1L); p <- add_argument(p, "--fold", help = "fold (0 = all controls)", default = 0L)
 p <- add_argument(p, "--region_map", help = "tissue -> region map", default = file.path(proj_scripts, "clock_cv", "region_map.csv"))
 p <- add_argument(p, "--cell_props", help = "same as for the 01 run being plotted", default = NA)
 p <- add_argument(p, "--old_calls", help = "calls_full of the first rule (optional)", default = NA)
-p <- add_argument(p, "--symbols", help = "gene -> symbol table (gene, symbol)", default = "results/age_trend/granular_cell_v2/gene_celltype_profile.tsv.gz")
+p <- add_argument(p, "--symbols", help = "gene -> symbol table (gene, symbol)", default = "results/age_trend/clock_v5/granular_cell/gene_celltype_profile.tsv.gz")
 p <- add_argument(p, "--genes", help = "extra comma-separated genes to plot (own page)", default = NA)
 p <- add_argument(p, "--page", help = "name of the --genes page", default = "selected")
 p <- add_argument(p, "--only_genes", help = "plot only the --genes page", flag = TRUE)

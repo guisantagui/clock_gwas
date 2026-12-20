@@ -31,9 +31,13 @@ exists and every mapped column is in its header. With `--apoe` it also finds APO
 (rs429358, or the tags rs769449 / rs4420638) in each file and reports the e4 effect after `flip`
 in `results/mr/outcome_spec_check.tsv`: e4 must come out positive (worse) where it is significant.
 
-Roles: `classify` (Ying et al. 2024 ageing traits + physical decline: decide damaging vs adaptive),
-`brain`, `disease`, `annotate` (epigenetic clocks; annotation only), `secondary` (sensitivity
-versions, e.g. grey / white matter brain age).
+Roles: `classify` (Ying et al. 2024 ageing traits + physical decline), `brain`, `disease`,
+`annotate` (epigenetic clocks; annotation only), `secondary` (sensitivity versions, e.g. grey /
+white matter brain age). **The `role` column no longer defines the damaging / adaptive gene set**
+(decided 2026-12-20, STATUS aim 5 item 5): the classification pools `classify` + `brain` + AD /
+PD / LBD; ALS, stroke, `annotate` and `secondary` are for interpretation only. The outcome list
+is set in `06a_feature_sets.R --exclude_outcomes`. Renaming the roles in `00_outcome_spec.R` to
+match is still to do.
 
 ### 1. Standardise the outcomes to GRCh38
 
@@ -189,13 +193,69 @@ sbatch --dependency=afterok:$a:$b -c 2 --mem=16G -t 1:00:00 -o logs/mr/pilot/sum
 - `04d_pilot_summary.R`: diagnostics, FDR, positive controls (rule in STATUS), MetaBrain vs GTEx
   MR concordance (check 2), damaging / adaptive preview on GIP1 → `results/mr/pilot/summary/`.
 
-Main setting: p < 5e-8, r² < 0.01, coloc ±500 kb; supported = FDR < 0.05 and PP.H4 ≥ 0.8. Temporary
-files in `gwas_clock/mr/pilot/tmp/` can be deleted after the run.
+Main setting (kept for the full run): p < 5e-8, r² < 0.01, coloc ±500 kb; supported = FDR < 0.05
+and PP.H4 ≥ 0.8. Temporary files in `gwas_clock/mr/pilot/tmp/` can be deleted after the run.
+
+### Step 5: full run (16 eQTL sets × 30 outcomes)
+
+```bash
+bash scripts/mr/05_launch.sh        # submits everything; log logs/mr/full/launch_<timestamp>.txt
+```
+
+`05_launch.sh` submits, as dependent SLURM jobs:
+- `05a_prep_outcomes.sh` (array 0-29, one outcome per task; skipped if every outcome is already
+  prepared): `.ma` files per outcome and chromosome + `info/<id>.tsv` with the coloc settings
+  (logOR → cc; "SD …" scale → quant, sdY = 1; other scales → quant, sdY estimated from varbeta,
+  MAF and N; ieaa / eeaa have no N, so no coloc) in `gwas_clock/mr/full/outcomes/`.
+- per exposure, `05b_smr.sh` (array 0-21, chromosome t + 1; query file from `05b_qfile.R`, BESD,
+  SMR + HEIDI against every outcome) → `results/mr/full/smr/<exposure>/<outcome>_chr<c>.smr`.
+- per exposure, `05c_mr_coloc.sh` (array 0..22×N_GROUPS−1; chromosome t % 22 + 1, outcome group
+  t / 22 + 1) running `05c_mr_coloc.R` (same method as the pilot's 04c) →
+  `results/mr/full/mr_coloc/<exposure>/chr<c>_g<k>_{mr,coloc}.tsv`.
+- `05d_summary.R` after all of them (afterany): completeness, diagnostics, IVW vs SMR, grid and
+  coloc-window stability, positive controls, MetaBrain vs GTEx (check 2), sign consistency across
+  regions and outcomes → `results/mr/full/summary/` (`main_results.tsv.gz` = main setting, one row
+  per exposure × outcome × gene, with `supported` and `heidi_flag`; `summary.txt`).
+
+Env: `EXPOSURES` (space-separated; default `MR_EXPOSURES` of `mr_lib.R`: MetaBrain cortex /
+cerebellum / basal ganglia / hippocampus + 12 GTEx brain tissues, no spinal cord), `N_GROUPS`
+(3), `PREP_JOB`, `FORCE=1`. Finished tasks are skipped, so the launcher can be rerun after
+failures. Spinal cord can be added with
+`EXPOSURES="metabrain_spinalcord gtex_spinal_cord" bash scripts/mr/05_launch.sh` (then add them to
+`MR_EXPOSURES` for 05d). Run of 2026-12-20: ~690 CPU-h, 4.5 h wall time (100-job limit); results
+in STATUS aim 5 item 5. Temporary files in `gwas_clock/mr/full/tmp/` can be deleted afterwards.
+
+### Step 6: test damaging / adaptive clocks
+
+```bash
+micromamba activate mr      # or conda r-4.3.1: data.table + argparser are enough
+Rscript scripts/mr/06a_feature_sets.R                       # feature files per fold, seconds
+mkdir -p logs/mr/clock_test
+j=$(sbatch --parsable --array=0-53 scripts/mr/06b_test_clocks.sh)    # 9 sets x 6 folds, ~10 min
+sbatch --dependency=afterany:$j -c 1 --mem=16G -t 30 -o logs/mr/clock_test/summary_%j.out \
+       --wrap "bash -lc 'conda activate r-4.3.1; Rscript scripts/mr/06c_test_clocks_summary.R'"
+```
+
+- `06a_feature_sets.R`: for each clock CV fold (default rep 1, folds 0-5), that fold's age-trend
+  calls (`results/age_trend/clock_v5/granular/calls_final_by_fold.tsv.gz`, up / down) × the MR
+  evidence (`main_results.tsv.gz`; outcomes pooled, ALS / stroke / IEAA / EEAA / brain age GM, WM
+  and cerebellum eQTL sets excluded; genes with opposite MR signs excluded). Damaging = sign(age
+  trend) = sign(MR), adaptive = opposite, causal = both. Pools: `strict` (FDR < 0.05 & PP.H4 ≥ 0.8),
+  `lenient` (FDR & PP.H4 > PP.H3), `ying` (FDR only; penalty factor from the causality score
+  |b/se| × PP.H4 as in Ying 2024, τ = 0.3). Output
+  `results/mr/full/clock_test/features/<pool>_<class>_rep<r>_fold<k>.tsv` (gene, penalty) and
+  `counts.tsv`.
+- `06b_test_clocks.sh`: `scripts/clock_cv/02_run_fold.R` with clock v5's folds, preprocessing and
+  counts cache, and `--features` (the elastic net sees only the feature set's genes) →
+  `results/mr/full/clock_test/<pool>_<class>/rep1/fold<k>/`.
+- `06c_test_clocks_summary.R`: genes offered / kept, selected alpha, out-of-fold MAE and r in
+  held-out controls (folds 1-5), next to the full clock v5 → `results/mr/full/clock_test/summary.txt`.
 
 ### Next (not written yet)
 
-1. Exposure extraction for Bryois, eQTLGen.
-2. MR (Wald / IVW, SMR + HEIDI), colocalisation, classification.
+1. Damaging / adaptive classification and clocks for real (threshold still open; random-gene
+   baseline, lower alpha grid, sign limits as in Ying 2024).
+2. Exposure extraction for Bryois, eQTLGen.
 
 ## Scripts
 
@@ -214,3 +274,12 @@ files in `gwas_clock/mr/pilot/tmp/` can be deleted after the run.
 | `04c_pilot_mr_coloc.R` / `.sh` | pilot: Wald / IVW MR grid + coloc (SLURM array) |
 | `04d_pilot_summary.R` | pilot: diagnostics, FDR, positive controls, check 2, classification preview |
 | `pilot_lib.R` | shared exposure loader (sourced) |
+| `05_launch.sh` | full run: submits 05a, 05b / 05c per exposure, 05d |
+| `05a_prep_outcomes.R` / `.sh` | full run: outcome `.ma` files + coloc settings per outcome (SLURM array) |
+| `05b_smr.sh` / `05b_qfile.R` | full run: SMR + HEIDI per exposure × chromosome (SLURM array) |
+| `05c_mr_coloc.R` / `.sh` | full run: Wald / IVW MR grid + coloc per exposure × chromosome × outcome group (SLURM array) |
+| `05d_summary.R` | full run: collect, diagnostics, controls, check 2, sign consistency |
+| `mr_lib.R` | shared helpers of 05a-05d (exposure ids, MetaBrain ↔ GTEx pairs, loader) |
+| `06a_feature_sets.R` | test clocks: damaging / adaptive / causal feature sets per CV fold |
+| `06b_test_clocks.sh` | test clocks: one clock fold per task (`02_run_fold.R --features`) |
+| `06c_test_clocks_summary.R` | test clocks: genes kept and out-of-fold accuracy per set |

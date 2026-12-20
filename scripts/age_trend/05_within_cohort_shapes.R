@@ -40,7 +40,7 @@
 # summary_rep<r>_fold<k>.txt. Then 06_final_calls.R.                          #
 #                                                                              #
 # Usage (from the project root; env r-4.3.1; ~64 GB for the counts):         #
-#   Rscript scripts/age_trend/05_within_cohort_shapes.R --dir results/age_trend/granular_v2 \
+#   Rscript scripts/age_trend/05_within_cohort_shapes.R --dir results/age_trend/clock_v5/granular \
 #       --rep 1 --fold 0
 ################################################################################
 suppressPackageStartupMessages({library(argparser); library(data.table); library(splines)})
@@ -51,17 +51,17 @@ proj_scripts <- file.path((function() {
 source(file.path(proj_scripts, "clock_cv", "cv_utils.R"))
 
 p <- arg_parser("Within-cohort check of the pooled age-curve shapes")
-p <- add_argument(p, "--dir", help = "01 / 02 output directory", default = "results/age_trend/granular_v2")
+p <- add_argument(p, "--dir", help = "01 / 02 output directory", default = "results/age_trend/clock_v5/granular")
 p <- add_argument(p, "--rep", help = "repeat", default = 1L)
 p <- add_argument(p, "--fold", help = "fold (0 = all controls)", default = 0L)
-p <- add_argument(p, "--clock_dir", help = "cross-fitting run", default = "results/clock_cv_v4")
+p <- add_argument(p, "--clock_dir", help = "cross-fitting run", default = "results/clock_cv_v5")
 p <- add_argument(p, "--region_map", help = "tissue -> region map", default = file.path(proj_scripts, "clock_cv", "region_map.csv"))
 p <- add_argument(p, "--cell_props", help = "as for the 01 run of --dir (cell-adjusted runs)", default = NA)
 p <- add_argument(p, "--min_change", help = "minor phase change for a two-phase shape (log2)", default = 0.05)
 p <- add_argument(p, "--min_span", help = "min years per phase and per cohort-phase", default = 10)
 p <- add_argument(p, "--min_n", help = "min individuals per cohort-phase", default = 20L)
 p <- add_argument(p, "--z", help = "|z| for a supported phase", default = 2)
-p <- add_argument(p, "--symbols", help = "gene -> symbol", default = "results/age_trend/granular_cell_v2/gene_celltype_profile.tsv.gz")
+p <- add_argument(p, "--symbols", help = "gene -> symbol", default = "results/age_trend/clock_v5/granular_cell/gene_celltype_profile.tsv.gz")
 p <- add_argument(p, "--out", help = "output directory (default <dir>/within_cohort)", default = NA)
 a <- parse_args(p)
 out <- if (is.na(a$out)) file.path(a$dir, "within_cohort") else a$out

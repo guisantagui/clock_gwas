@@ -16,16 +16,16 @@
 # From the project root (env r-4.3.1):                                        #
 #   mkdir -p logs/age_trend                                                   #
 #   sbatch --array=0-15 scripts/age_trend/01_age_trend_array.sh               #
-# Env overrides: CLOCK_DIR (results/clock_cv_v4), OUT (results/age_trend/     #
-# granular), MODELS (granular), N_GENES (test runs: random subset),           #
+# Env overrides: CLOCK_DIR (results/clock_cv_v5), OUT                          #
+# (results/age_trend/clock_v5/granular), MODELS (granular), N_GENES (test runs: random subset),           #
 # CELL_PROPS (cell-adjusted version), FORCE=1 (redo finished tasks).           #
 # Then: Rscript scripts/age_trend/02_age_trend_calls.R --dir $OUT             #
 ################################################################################
 conda activate r-4.3.1
 set -euo pipefail
 
-CLOCK_DIR=${CLOCK_DIR:-results/clock_cv_v4}
-OUT=${OUT:-results/age_trend/granular}
+CLOCK_DIR=${CLOCK_DIR:-results/clock_cv_v5}
+OUT=${OUT:-results/age_trend/clock_v5/granular}
 MODELS=${MODELS:-granular}
 t=${SLURM_ARRAY_TASK_ID:?run as an array job}
 if (( t == 0 )); then rep=1; fold=0

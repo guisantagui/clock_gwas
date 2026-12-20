@@ -13,8 +13,8 @@
 # From the project root:                                                      #
 #   mkdir -p logs/age_trend                                                   #
 #   all ages (primary) and ages <= 70 (same age window in every region):      #
-#   sbatch scripts/age_trend/07_region_trends.sh --dir results/age_trend/granular_v2
-#   sbatch scripts/age_trend/07_region_trends.sh --dir results/age_trend/granular_v2 --max_age 70
+#   sbatch scripts/age_trend/07_region_trends.sh --dir results/age_trend/clock_v5/granular
+#   sbatch scripts/age_trend/07_region_trends.sh --dir results/age_trend/clock_v5/granular --max_age 70
 ################################################################################
 conda activate r-4.3.1
 set -euo pipefail
