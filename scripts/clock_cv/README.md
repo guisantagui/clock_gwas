@@ -24,7 +24,9 @@ Inputs (from `scripts/parse_counts/parse_counts.R` and the HPC notebook):
   to force related donors into the same fold.
 - Training labels: controls with a numeric age ≥ 20, not top-coded, RIN ≥ 6 (NA allowed: NABEC has no RIN).
   Top-coded (`90+`, `89+`), missing-age, under-20 and low-RIN samples are still predicted.
-- Cerebellum is excluded by default (as in the paper).
+- Cerebellum is excluded by default (as in the paper). From v5 (2026-12-20) spinal cord is excluded
+  too: `EXCLUDE_REGIONS=cerebellum,spinal_cord` (export it from the shell; `sbatch --export`
+  splits values on commas). v5 run: `results/clock_cv_v5/run_info.txt`.
 - Inside each outer fold, everything is fit on the training controls and applied to the held-out
   samples one at a time, without their ages:
   1. gene filter (≥ 80 % zeros; mean count < 1 in every 5-year age bin)

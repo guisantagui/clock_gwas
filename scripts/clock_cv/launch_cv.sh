@@ -7,6 +7,8 @@
 #         (task id t -> rep = t / (K+1) + 1, fold = t % (K+1); fold 0 is the   #
 #          final model; run 01 before and 03 after the array.)                 #
 # Run from the repository root. Every input can be overridden with an         #
+# environment variable (EXCLUDE_REGIONS: regions left out of 01, 02 and 03;    #
+# default cerebellum).                                                         #
 # environment variable, e.g.  COUNTS=/path/counts.csv bash launch_cv.sh       #
 # Extra arguments are passed to 02_run_fold.R.                                 #
 ################################################################################
@@ -37,13 +39,15 @@ N_REP=${N_REP:-3}
 PARALLEL=${PARALLEL:-8}   # local: folds run at the same time
 CORES=${CORES:-2}         # cores per fold for cv.glmnet
 OUTDIR=${OUTDIR:-results/clock_cv}
+EXCLUDE_REGIONS=${EXCLUDE_REGIONS:-cerebellum}   # comma-separated; v5 (2026-12-20): cerebellum,spinal_cord
 SCRIPTS=scripts/clock_cv
 
 for f in "$COUNTS" "$SAMP_MDAT" "$IND_MDAT"; do
         [[ -f $f ]] || { echo "Missing input: $f"; exit 1; }
 done
 mkdir -p "$OUTDIR"
-MDAT_ARGS=(--samp_mdat "$SAMP_MDAT" --ind_mdat "$IND_MDAT")
+MDAT_ARGS=(--samp_mdat "$SAMP_MDAT" --ind_mdat "$IND_MDAT" --exclude_regions "$EXCLUDE_REGIONS")
+echo "Excluded regions: $EXCLUDE_REGIONS"
 OPT_ARGS=()
 if [[ -f $GENOTYPED ]]; then OPT_ARGS+=(--genotyped "$GENOTYPED"); echo "Genotyped list: $GENOTYPED"
 else echo "No $GENOTYPED: using has_WGS / has_snpArray from $IND_MDAT"; fi

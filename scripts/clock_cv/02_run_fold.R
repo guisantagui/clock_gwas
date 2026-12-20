@@ -14,6 +14,8 @@
 #   3. SVA on training (mod = ~age + region, mod0 = ~region) and per-sample    #
 #      projection of SVs (see sva_fit() in cv_utils.R)                         #
 #   4. elastic net, alpha and lambda tuned by inner CV grouped by individual   #
+#      (--features: only these genes enter the elastic net, with optional      #
+#      penalty factors; preprocessing still uses all genes)                    #
 #      (inner folds reuse this outer fold's preprocessing).                    #
 ################################################################################
 
@@ -57,6 +59,9 @@ p <- add_argument(p, "--lambda", help = "'lambda.min' or 'lambda.1se'.", default
 p <- add_argument(p, "--region_covariates", help = "Add unpenalised region indicators to the model.",
                   flag = TRUE)
 p <- add_argument(p, "--cores", help = "Cores for cv.glmnet.", default = 1L)
+p <- add_argument(p, "--features", help = paste("Optional TSV (column gene, optional penalty): after preprocessing",
+                  "on all genes, the elastic net uses only these genes, with these penalty factors."), default = NA)
+p <- add_argument(p, "--cache_dir", help = "Counts cache dir (default <outdir>/cache).", default = NA)
 p <- add_argument(p, "--debug_n_genes", help = "Debug: random subset of genes.", type = "integer", default = NA)
 p <- add_argument(p, "--debug_n_train", help = "Debug: random subset of training individuals.", type = "integer", default = NA)
 p <- add_argument(p, "--outdir", help = "Output root.", default = "results/clock_cv")
@@ -123,7 +128,7 @@ logmsg(sprintf("train: %d samples / %d individuals | test: %d samples / %d indiv
 # Counts
 ################################################################################
 genes_univ <- read_gene_universe(a$gene_universe, a$lincs_genes)
-cache_f <- file.path(a$outdir, "cache",
+cache_f <- file.path(if (is.na(a$cache_dir)) file.path(a$outdir, "cache") else a$cache_dir,
                      sprintf("counts_%s.rds", gsub("[^A-Za-z0-9]", "_", basename(a$gene_universe))))
 counts <- load_counts(a$counts, genes_univ, cache_f)
 need <- unique(c(s_train$sample_id, s_test$sample_id))
@@ -172,6 +177,16 @@ x_test <- sva_apply(sv, x_test)
 x_tr <- t(x_train); x_te <- t(x_test)
 y_tr <- s_train$age
 pen <- rep(1, ncol(x_tr))
+if (!is.na(a$features)) {
+        feat <- read.delim(a$features, stringsAsFactors = FALSE)
+        if (!"penalty" %in% colnames(feat)) feat$penalty <- 1
+        keep <- match(intersect(feat$gene, colnames(x_tr)), colnames(x_tr))
+        if (length(keep) < 2) stop("Fewer than 2 features of ", a$features, " pass the expression filter.")
+        logmsg(sprintf("features: %d of %d in %s pass the expression filter", length(keep), nrow(feat),
+                       basename(a$features)))
+        x_tr <- x_tr[, keep, drop = FALSE]; x_te <- x_te[, keep, drop = FALSE]
+        pen <- feat$penalty[match(colnames(x_tr), feat$gene)]
+}
 if (a$region_covariates) {
         lv <- levels(s_train$region_f)
         dummies <- function(reg) {

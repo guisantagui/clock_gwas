@@ -15,6 +15,7 @@ classification (design and decisions: STATUS.md, "Age-trend arm: design"). Envir
 | `05_within_cohort_array.sh` | 05 for every fold (array 0–15, same task → fold mapping as 01) |
 | `06_final_calls.R` | final calls: 02 calls, with up / down genes whose main trend is contradicted within cohorts set to `cohort_driven` (excluded from the damaging / adaptive classification), per fold → `calls_final_{by_fold,full,stability}.tsv.gz`, `calls_final_summary.txt` |
 | `run_within_cohort.sh` | submits 05 (array) and 06 (dependent job) for one directory |
+| `07_region_trends.R` / `.sh` | per-region linear age trends without shrinkage for the up / down genes (joint model with fixed region slopes + heterogeneity LRT; separate per-region fits as a check); compares with 01's shrunk region slopes → `<dir>/region_trends/` |
 | `04_plot_trends.R` | expression vs age of the top genes per call (partial residuals per individual, fitted spline + 95% band, loess) → `<dir>/plots/trends_<call>.{pdf,png}` |
 
 ```bash
@@ -102,3 +103,34 @@ both_confirmed / contradicted / inconclusive / one_phase.
 
 The first fold-0-only run of 05 (`<dir>/within_cohort_{shapes,slopes}.tsv.gz`,
 `within_cohort_summary.txt`) is superseded by `within_cohort/*_rep1_fold0.*` and can be deleted.
+
+**Per-region trends without shrinkage (07, 2026-12-20).** 01's `region_slopes_*` are fixed slope +
+BLUP of the random slope `(1 + age_c | region)`: shrunk toward the pooled slope, most in small
+regions, so they understate region differences. 07 refits the up / down genes of the final calls
+(fold 0) on the same input:
+- joint (primary): `y ~ region + region:age_c + sex + batch + (1 | individual)`, i.e. one fixed
+  slope per region; the only change from the granular model is no shrinkage. Heterogeneity: LRT vs
+  one common slope.
+- separate (check): each region fitted on its own (covariate effects also region-specific).
+- Regions with < 100 training samples are dropped (7 small regions, 105 samples).
+- `--max_age 70`: all regions on the same age window (GTEx regions stop at 70), since slopes of
+  curved genes otherwise differ partly because the age windows differ.
+
+```bash
+sbatch scripts/age_trend/07_region_trends.sh --dir results/age_trend/granular_v2
+sbatch scripts/age_trend/07_region_trends.sh --dir results/age_trend/granular_v2 --max_age 70
+```
+Outputs in `<dir>/region_trends/`: `region_trends_<tag>.tsv.gz` (gene × region),
+`region_het_<tag>.tsv.gz` (per gene), `summary_<tag>.txt`, `run_info_<tag>.txt`; tag
+`rep1_fold0` or `rep1_fold0_maxage70`. Nothing in 01–06 is overwritten.
+
+**Whole pipeline for a new clock run (`run_pipeline.sh`, 2026-12-20).** Submits 01 → 02 → 05 → 06 →
+07 (all ages and ≤ 70) + 04 plots for the unadjusted and cell-adjusted versions, then 03, as
+dependent SLURM jobs. Optional argument: a clock job id to wait for. Clock v5 (no spinal cord):
+```bash
+CLOCK_DIR=results/clock_cv_v5 OUT_BASE=results/age_trend/clock_v5 \
+    bash scripts/age_trend/run_pipeline.sh <clock job id>
+```
+Outputs `results/age_trend/clock_v5/{granular,granular_cell}` (primary: `granular`). The v4 runs
+(`granular_v2`, `granular_cell_v2`) are kept. Script defaults still point to v4
+(`--clock_dir results/clock_cv_v4`): pass `--clock_dir` / `CLOCK_DIR` explicitly.

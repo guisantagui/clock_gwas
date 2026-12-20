@@ -19,6 +19,33 @@ that list now and then; details live in the sections below and in `reports/`.
   503 EUR samples, 11,256,782 variants (8.89 M SNVs, 2.37 M indels; `variant_counts.tsv`). The
   merge log's ~650k "same position" warnings are split multiallelic sites with distinct IDs (expected).
 
+- [~] **Clock v5 = v4 without spinal cord** (decided 2026-12-20). Spinal cord is not brain and
+  not related to cognition; the published clock never had it (the data were never downloaded
+  then; cerebellum was excluded actively, as a PCA outlier). v4 trained on 158 GTEx spinal cord
+  samples (5% of fold-0 training). Same inputs and clock code as v4 (md5 in
+  `results/clock_cv_v5/run_info.txt`); `launch_cv.sh` now takes `EXCLUDE_REGIONS` (default
+  cerebellum), passed to 01 / 02 / 03.
+  - **Done 2026-12-20.** v5 vs v4 out-of-fold performance in controls: MAE 4.73 vs 4.71, r 0.899 vs
+    0.897 (2,978 vs 3,158 samples). Per region, essentially unchanged. Age-trend fold-0 calls
+    v5: up 2,725, down 2,868 (v4: 2,692 / 2,862). Jaccard v4 vs v5: up 0.83, down 0.83; 0 genes
+    switch between up and down (the changes are to and from no_trend / unclear). Unshrunk region
+    trends v5: heterogeneity FDR < 0.05 in 50% of genes; 119 genes with ≥ 1 region confidently
+    opposite (v4 133). Still to check: gaps.
+  - Clock job 16932804 (`results/clock_cv_v5/`; v4 took 43 min). 16932798 was cancelled:
+    `sbatch --export=...,EXCLUDE_REGIONS=a,b` splits on the comma, so export the variable from
+    the shell.
+  - Age-trend arm rerun on v5 (the trends are fitted on each clock fold's training samples and
+    its QN / SVA, and the CV folds change): `scripts/age_trend/run_pipeline.sh`, chained after
+    the clock. Unadjusted (primary) `results/age_trend/clock_v5/granular` and cell-adjusted
+    `.../granular_cell`, each 01 → 02 → 05 → 06 → 07 (all ages, ≤ 70) + 04 plots, then 03. Jobs
+    in `logs/age_trend/run_pipeline_clock_v5_submit.txt`.
+  - All v4 results kept (`results/clock_cv_v4/`, `results/age_trend/granular_v2`,
+    `granular_cell_v2`). To do when finished: compare v4 vs v5 (OOF performance, gaps, calls) and
+    switch downstream (MR classification, damaging / adaptive clocks, GWAS phenotype, the
+    `--clock_dir` defaults of the age-trend scripts) to v5.
+  - MR: spinal cord eQTL sets (MetaBrain spinal cord, GTEx spinal cord) dropped from the full
+    run (16 exposure sets).
+
 ### Next: genotypes (phase 2 prerequisite)
 1. [x] 2026-12-17 06 outputs checked; 07 run (35.6 M SNVs, see Ongoing).
 2. [x] 2026-12-17 `04_get_vcf_samples.sh` now reads `lbp.txt` from the joint BCF (same 493 names as
@@ -217,6 +244,27 @@ that list now and then; details live in the sections below and in `reports/`.
            cord 5.8%, hippocampus 2.8%, frontal cortex 2.7%). 4,624 genes (83%) have no opposite
            region. BLUPs are shrunk toward the pooled slope, especially in small regions, so
            these are lower bounds. Unshrunk per-region fits would be needed for a real test.
+         - Unshrunk fits done (2026-12-20, `scripts/age_trend/07_region_trends.R`, results in
+           `results/age_trend/granular_v2/region_trends/`; 11 regions with ≥ 100 samples).
+           - Opposite sign to the pooled slope, any p: 3–17% of genes per region (frontal cortex
+             3.4%, hippocampus 5.9%, spinal cord 17%, substantia nigra 15%), versus 1–6% shrunk.
+             This is mostly noise: SEs are 2–4× larger in the small GTEx regions.
+           - Confident opposite (FDR < 0.05 within region): ≤ 0.8% per region. 133 genes (2.4%)
+             have ≥ 1 such region, 7 have ≥ 2.
+           - Confident same direction: 86% of genes in frontal cortex, 72% hippocampus, 12–53% in
+             the small regions (power).
+           - Slope heterogeneity across regions (LRT, FDR < 0.05): 52% of genes. Regions differ
+             mostly in how fast a gene changes, not in which direction.
+           - Ages ≤ 70 (same window in every region): similar. 191 genes with a confident
+             opposite region; frontal cortex 1.2%, so a few frontal genes change direction
+             after 70.
+           - Shrinkage was moderate: r(unshrunk, shrunk) 0.88–0.998, slope SD ratio 0.79–0.98,
+             strongest in substantia nigra, amygdala and spinal cord. Joint vs separate fits
+             r 0.89–0.995.
+           - Reading: the direction of the age trend is shared across regions for almost all
+             up / down genes. This supports one pooled sign per gene. Open (user): flag or
+             exclude the 133 genes with a confident opposite region from the damaging / adaptive
+             sets.
        - Sample overlap for pooling (de Klein 2023 ST1, sheet "eQTL Meta-analysis datasets"; copy
          in `data/eqtl/metabrain_supp/`): GTEx (v8) EUR donors in each MetaBrain EUR set: cortex
          125 / 2,683 (5%), cerebellum 118 / 492 (24%), basal ganglia 98 / 208 (47%; rest Braineac),
@@ -237,11 +285,108 @@ that list now and then; details live in the sections below and in `reports/`.
          that is a possible later extension, depending on the per-region sample counts (not
          checked).
      - Runtime: 45 tasks, 9.9 CPU-h in total (median 8 min, max 61 min for chr1) for 2 exposures ×
-       3 outcomes. Full run (18 exposure sets × 30 outcomes) scales roughly with exposure size ×
+       3 outcomes. Full run (16 exposure sets (spinal cord dropped) × 30 outcomes) scales roughly with exposure size ×
        outcomes: on the order of several hundred CPU-h. Split arrays by exposure × chr.
      - Cleanup after the pilot (user): `gwas_clock/mr/pilot/tmp/` (SMR query files, plink subsets),
        `results/mr/pilot_test/`, `gwas_clock/tmp_claude/smr_test/`.
-5. [ ] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
+5. [~] All genes × outcomes: MR, SMR / HEIDI, coloc; damaging / adaptive classification.
+   - **Done 2026-12-20 05:37 (submitted 01:12; `logs/mr/full/launch_20261220_011217.txt`).** 16 eQTL
+     sets (MetaBrain cortex / cerebellum / basal ganglia / hippocampus; 12 GTEx brain tissues; no
+     spinal cord) × 30 outcomes. Settings as proposed after the pilot (item 4). Summary
+     `results/mr/full/summary/summary.txt`. ~690 CPU-h, 4.5 h wall time.
+   - Results (main setting):
+     - Complete: 66/66 MR tasks and 660/660 SMR files for every exposure.
+     - Supported (gene × outcome) per exposure: MetaBrain cortex 669, cerebellum 328,
+       basal ganglia 72, hippocampus 51; GTEx 49 (substantia nigra) to 210 (cerebellum). HEIDI
+       flags 1–7% of supported.
+     - 0 supported for cog_decline, phys_decline, longevity90 (no FDR hits or no coloc) and
+       ieaa / eeaa (no coloc by design; a few FDR hits).
+     - Positive controls: 0 primary FAILs (GRN 3, ACE 2, CD38 4, GPNMB 15, RAB29 3 passes).
+       Secondary: BIN1 has 3 wrong-sign results, all without coloc support.
+     - IVW vs SMR sign agreement 95–99%, r(b) 0.97–1.00. Grid: ≥ 98% of main-setting FDR genes
+       recovered at r² 0.001, 85–99% at p < 1e-6. PP.H4 ≥ 0.8 at ±1 Mb for 85–92% of ±500 kb hits.
+     - MetaBrain vs GTEx, same region: r(Z) 0.86–0.90; sign agreement 92–98% (FDR in either),
+       97–100% (supported in either).
+     - Region sign consistency: 6 / 215 genes discordant across regions with cerebellum (all six
+       involve cerebellum), 0 / 94 without. Same-region baseline 2 / 493. Within an exposure,
+       0 discordant across classify outcomes.
+   - **Outcomes for the classification (decided with the user 2026-12-20).** The earlier
+     "classify" role (only the 9 Ying 2024 general ageing traits) was Claude's choice when the
+     outcome spec was written, not a decision; it would have left out the brain outcomes, the
+     focus of the study. Now:
+     - Main gene set: evidence pooled over the general ageing traits (GIP1, GIP1adj, healthy
+       ageing, parental lifespan, longevity90, healthspan, frailty, self-rated health, physical
+       decline) + brain outcomes (BIG40 brain / grey / hippocampus L, R / ventricles L, R / WMH,
+       brain age GWM, intelligence, cognitive decline) + AD, PD, LBD.
+     - ALS and stroke: interpretation only (ALS: motor neuron, little ageing link, no spinal
+       cord eQTLs or ALS samples; stroke: mostly vascular mechanisms, brain small-vessel side
+       covered by WMH; together they would add 6 damaging / 4 adaptive). IEAA / EEAA: annotation.
+       Brain age GM / WM: sensitivity versions of GWM only.
+     - Cerebellum eQTL sets excluded (the clock excludes cerebellum; they caused all 6
+       cross-region sign conflicts).
+     - Genes with opposite MR signs across the pooled outcomes / exposures are excluded and
+       listed (18 genes, 3 of them up / down; mostly AD vs brain age / intelligence / GIP1,
+       e.g. KAT8, ILRUN, SIRPA / SIRPB1, LRRC37A, ARL17A).
+     - Sensitivity for the disease tests (circularity: disease GWAS help choose the genes): one
+       gene set without AD, PD and LBD MR, used for all disease tests (one extra pair of clocks;
+       also covers the genetic overlap AD / PD / LBD). Per disease, for reference: without AD
+       56 / 53, without PD 64 / 54, without LBD 67 / 58 damaging / adaptive.
+     - `role` in `00_outcome_spec.R` / `outcomes.tsv` to be updated to match (not done yet).
+   - Gene-set sizes (v5 fold-0 `call_final` up / down = 5,593 genes, 3,191 of them instrumented in
+     ≥ 1 non-cerebellum set; pooled sign; mixed excluded):
+     | Evidence | Damaging | Adaptive |
+     |---|---|---|
+     | FDR < 0.05 & PP.H4 ≥ 0.8 (main) | 67 | 59 |
+     | same, without AD / PD / LBD | 53 | 47 |
+     | FDR & PP.H4 ≥ 0.5 | 123 | 103 |
+     | FDR & PP.H4 > PP.H3 | 183 | 168 |
+     | FDR & not PP.H3 ≥ 0.8 | 221 | 199 |
+     | FDR only | 263 | 241 |
+     For comparison: Ying 2024 used blood meQTLs (GoDMC, N = 27,750) on 420,509 CpGs and report
+     > 6,000 Bonferroni-significant causal CpGs per trait, with coloc as a check (> half
+     colocalised), not a filter; final clocks of ~600–1,100 CpGs (clock sizes from a summary of
+     the PMC text, to verify in the PDF). Brain eQTL N is 10× smaller (MetaBrain cortex 2,683;
+     GTEx ~200), and the brain clock has 365 genes. **Open: evidence threshold for the gene
+     set** (user, 2026-12-20: 126 genes is still few).
+     - Test clocks (2026-12-20, `scripts/mr/06a–06c`, array 16958170, ~10 min;
+       `results/mr/full/clock_test/summary.txt`): clock v5 preprocessing and folds, elastic net
+       restricted to the feature set (`02_run_fold.R --features`, new option, default unchanged),
+       rep 1, per-fold calls. Genes kept in the final clock / OOF MAE (r), held-out controls:
+       full v5 1,793 / 4.92 (0.908); strict damaging 65 / 8.83 (0.68), adaptive 57 / 8.80
+       (0.68), causal 118 / 7.71 (0.77); lenient 160 / 7.70 (0.76), 160 / 7.36 (0.79), 269 /
+       6.71 (0.83); Ying 212 / 7.09 (0.81), 217 / 7.04 (0.82), 411 / 6.30 (0.85). Alpha = 0.05
+       (lowest in the grid) everywhere: the elastic net keeps almost all offered genes. No sign
+       limits yet; no random-gene baseline yet.
+     - Ying 2024 methods (pasted by the user 2026-12-20): instruments cis-meQTL FDR < 0.05,
+       clumped only at r² > 0.3, Wald / gIVW / gEgger (Egger estimate if intercept p < 0.05);
+       causal = Bonferroni p < 0.05, FDR < 0.05 as sensitivity. Coloc is not a filter: the
+       elastic net penalty factor per feature is w_f ∝ s_f = (max c + min c − c_f)^τ, where
+       c_f = |MR effect| weighted by coloc probability, τ = 0.3 (largest τ with MAE < 5 y in
+       validation and best mortality association); sign / range limits on weights (sites that
+       decrease healthy longevity get a small upper limit). Trained on 2,664 blood samples.
+       Option for us: pool = FDR genes, PP.H4 enters through the penalty factor instead of a
+       hard filter (needs an outcome-scale-free causality score when pooling outcomes, e.g.
+       |Z_MR| × PP.H4, max over outcomes / exposures).
+   - Earlier preview (Ying 9 outcomes only, superseded): 193 supported genes, damaging 31,
+     adaptive 20.
+   - Scripts `scripts/mr/05a–05d`, `05_launch.sh`, `mr_lib.R` (generic `pilot_lib.R`); work dir
+     `gwas_clock/mr/full/` (outcomes 19 GB, besd, tmp); results `results/mr/full/`.
+   - Coloc scale per outcome from `outcomes.tsv` `scale`: logOR → cc (s only if case counts;
+     unused by coloc when beta / varbeta are given, checked); "SD …" → quant sdY = 1; others
+     (years, logHR, points) → quant, sdY estimated from varbeta, MAF, N. ieaa / eeaa have no N:
+     MR + SMR only, no coloc. (The pilot's sdY = 1 for all quant outcomes was right only for
+     its outcomes.)
+   - Tests before launch: GRN chr17 reproduces the pilot exactly (MR b, instruments, PP.H4);
+     SMR runs with n = NA; MetaBrain cortex chr22 with 10 outcomes took 11 min (cost ∝ outcomes;
+     largest task ≈ 3.5 h). Expected wall time ≈ 5–8 h (100-job limit).
+   - Not included: spinal cord eQTLs. ALS stays an annotation outcome (no ALS samples in the
+     expression data; decided with the user 2026-12-20). They can be added later with
+     `EXPOSURES="metabrain_spinalcord gtex_spinal_cord" bash scripts/mr/05_launch.sh` (then add
+     them to `MR_EXPOSURES` for the summary).
+   - Cerebellum eQTLs are in the run but do not count for the classification (see above).
+     Classification step to write (v5 calls; gene set threshold still open).
+   - Cleanup after the run (user): `gwas_clock/mr/full/tmp/`, `gwas_clock/tmp_claude/mr_full_test/`,
+     `gwas_clock/tmp_claude/region_trends_test/`.
 6. [ ] Damaging and adaptive clocks (`--gene_universe`); test against disease status, stage, region.
    - Plan for region differences with the single whole-brain clock (agreed 2026-12-20). This
      tests deviations of each region from the global healthy-ageing trajectory, not
@@ -273,6 +418,9 @@ that list now and then; details live in the sections below and in `reports/`.
      - Frontal cortex and hippocampus clocks (the only regions with enough samples, cohorts and
        age range; see item 4), with damaging / adaptive versions from region-specific MR
        (MetaBrain cortex / hippocampus) and region-specific age-trend signs.
+       - Caveat: the hippocampus MR would rest on MetaBrain hippocampus (168 donors, 40% GTEx),
+         so few genes will pass FDR + PP.H4 and its damaging / adaptive sets will be small. A
+         frontal cortex clock can use MetaBrain cortex (2,683 donors).
 7. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
    coverage check, readouts, DrugAge enrichment.
 
@@ -304,6 +452,8 @@ that list now and then; details live in the sections below and in `reports/`.
   exposure-side allele checks 3b / 3c (pass).
 - [x] 2026-12-19 positive-control list approved (no GIP1 controls); SMR 1.3.1 installed; MR pilot
   done: 0 primary positive-control FAILs, check 2 passes (item 4).
+- [x] 2026-12-20 MetaBrain / GTEx sample overlap per region; training controls per region; unshrunk
+  per-region age trends (`07_region_trends.R`): direction shared across regions (item 4).
 - [x] 2026-12-15 outcome spec + APOE e4 sign checks (`scripts/mr/00_outcome_spec.R`).
 - [x] 2026-12-16 30 outcomes standardised to GRCh38 (`scripts/mr/01_standardise_outcomes.R`); PD (N filter) and
   intelligence (INFO 0.6 on `minINFO`) rerun with per-trait filters.
@@ -668,6 +818,8 @@ map. LBP samples with missing ages (274 in November): none left in `sample_metad
 (515 LBP samples, all with an age).
 
 ## Decisions taken
+- Clock regions (2026-12-20): cerebellum (PCA outlier, as in the paper) and spinal cord (not
+  brain) excluded from the clock, from v5 on.
 - Individual-level cross-fitting: training pool = all controls; folds over genotyped individuals
   (cases and controls), grouped by individual, stratified by study × diagnosis × age bin.
 - Preprocessing (gene filter, QN, SmartSVA with `mod = ~age + region`) fit on training controls per
