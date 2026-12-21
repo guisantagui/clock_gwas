@@ -197,13 +197,6 @@ sum(!unique(MSBBHarmInd$individualID) %in% indIDs_with_genomics_and_rnaseq)
 # still categorize as controls. But let's fix CERAD so its the same in ROSMAP
 # and MSBB
 
-isCtrlMSBB <- MSBBHarmInd$Braak <= 3 & MSBBHarmInd$CERAD == 4
-MSBBHarmInd$diagn_4BrainClck <- c("Rest", "Control")[as.numeric(isCtrlMSBB) + 1]
-#MSBBHarmInd <- MSBBHarmInd[!is.na(MSBBHarmInd$diagn_4BrainClck), ]
-MSBBHarmInd$diagn_4BrainClck[is.na(MSBBHarmInd$diagn_4BrainClck)] <- "Rest"
-
-table(MSBBHarmInd$CERAD[MSBBHarmInd$Braak <= 1])
-
 CERAD_dict <- data.frame(
         cerad = c("Definite AD", "Probable AD", "Possible AD", "No AD"),
         rosmap_code = 1:4,
@@ -252,6 +245,14 @@ MSBBHarmInd$pmi <- msbbIndiv$pmi[
 MSBBHarmInd$CERAD <- CERAD_dict$cerad[
         match(MSBBHarmInd$CERAD, CERAD_dict$msbb_code)
 ]
+
+# Create category for controls for training
+isCtrlMSBB <- MSBBHarmInd$Braak <= 3 & MSBBHarmInd$CERAD == "No AD"
+MSBBHarmInd$diagn_4BrainClck <- c("Rest", "Control")[as.numeric(isCtrlMSBB) + 1]
+#MSBBHarmInd <- MSBBHarmInd[!is.na(MSBBHarmInd$diagn_4BrainClck), ]
+MSBBHarmInd$diagn_4BrainClck[is.na(MSBBHarmInd$diagn_4BrainClck)] <- "Rest"
+
+table(MSBBHarmInd$CERAD[MSBBHarmInd$Braak <= 1])
 
 MSBBHarmInd$age_sampling <- MSBBHarmInd$ageDeath
 colnames(MSBBHarmInd) <- gsub("isPostMortem", "is_postmortem", colnames(MSBBHarmInd))
