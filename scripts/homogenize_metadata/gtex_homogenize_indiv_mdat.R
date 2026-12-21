@@ -5,7 +5,7 @@
 # individuals have both RNAseq and genomics data                               #
 ################################################################################
 
-wd <- "/Users/guillem.santamaria/Documents/postdoc/comput/clock_gwas/"
+wd <- "/home/users/gsantamaria/projects/clock_gwas/"
 setwd(wd)
 
 sample_mdat_f <- "./data/metadata/GTEx/phs000424.v11.pht002743.v10.p2.c1.GTEx_Sample_Attributes.GRU.txt.gz"
@@ -141,7 +141,9 @@ ctrls_brn_clck <- indivd_mdat$SUBJID[
         indivd_mdat$MHALZHMR == 0 &
         indivd_mdat$MHALS == 0 &
         indivd_mdat$MHPRKNSN == 0 &
-        indivd_mdat$MHDMNTIA == 0
+        indivd_mdat$MHDMNTIA == 0 &
+        indivd_mdat$MHCVD == 0 &
+        indivd_mdat$MHSCHZ == 0
 ]
 
 ctrls_brn_clck <- ctrls_brn_clck[!is.na(ctrls_brn_clck)]
