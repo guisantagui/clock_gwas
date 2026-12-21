@@ -25,6 +25,19 @@
 #   individual gaps (gap_mean, gap_blup, gap_mean_lin, gap_blup_lin) and      #
 #   their correlations (gap_metric_correlations.csv). Regional deviation =    #
 #   sample gap - individual's mean gap (spline).                              #
+# * Adults only (2026-12-20): samples below --min_train_age are dropped before  #
+#   the gaps are computed (no gap, not in the BLUP model, not in the          #
+#   individual table); --keep_below_min_age keeps them (old behaviour).       #
+# * 90+ level (2026-12-21): top-coded controls enter the residualisation fit  #
+#   with their age set to the top-coding floor (89 / 90) and a 0/1 term        #
+#   (topcoded_lvl), so the expected predicted age of a top-coded person is     #
+#   estimated from top-coded controls instead of extrapolating the age curve   #
+#   to the imputed age (the clock saturates at old ages: that gave top-coded   #
+#   controls a mean gap of about -3.7 y on v5). The imputed age is then only   #
+#   used for gap_raw. --no_topcode_level restores the old behaviour.           #
+# * --exclude_batches: substudy_batch levels dropped before the gaps are       #
+#   computed (e.g. ROSMAP_4 on v5: offset resting on 12 control individuals). #
+#   The fold models are not refitted: their training controls stay as were.   #
 # * --write_dir: write outputs elsewhere than --outdir (e.g. to recompute     #
 #   gaps for an existing run without overwriting it).                         #
 ################################################################################
@@ -63,6 +76,9 @@ p <- add_argument(p, "--topcode_age_male", help = "Imputed age for top-coded mal
 p <- add_argument(p, "--life_table", help = "us_life_tables_e89_e90.csv from scripts/life_tables/get_us_life_tables.sh; top-coded ages get floor + e(floor) by sex.",
                   default = NA)
 p <- add_argument(p, "--life_table_years", help = "Years of the life table to average (from-to).", default = "2006-2019")
+p <- add_argument(p, "--keep_below_min_age", help = "Keep samples younger than --min_train_age (dropped by default since 2026-12-20: adults only).", flag = TRUE)
+p <- add_argument(p, "--exclude_batches", help = "Comma-separated substudy_batch levels left out of the gaps (samples dropped before residualisation).", default = NA)
+p <- add_argument(p, "--no_topcode_level", help = "Do not fit a level for top-coded ages; residualise them at their imputed age (old behaviour, before 2026-12-21).", flag = TRUE)
 p <- add_argument(p, "--no_fold_term", help = "Do not adjust for outer fold in the residualisation.", flag = TRUE)
 p <- add_argument(p, "--genotyped", help = "individualIDs present in the genotype VCFs (make_sample_map.R); replaces has_WGS/has_snpArray.",
                   default = NA)
@@ -122,10 +138,52 @@ if (!is.na(a$topcode_age_female)) d$age_used[tc & d$sex == "female"] <- a$topcod
 if (!is.na(a$topcode_age_male)) d$age_used[tc & d$sex == "male"] <- a$topcode_age_male
 d$gap_raw <- d$predicted_age - d$age_used
 d$age_below_train_range <- !is.na(d$age) & d$age < a$min_train_age
+# Adults only (decided 2026-12-20): samples below --min_train_age are outside the clock's
+# training range (their gaps are extrapolations, mean about -8 y on v5) and development is
+# out of scope. They are dropped here, so they get no gap, do not enter the individual
+# BLUP model and are not in individual_gaps.csv. --keep_below_min_age restores the old outputs.
+if (!a$keep_below_min_age && any(d$age_below_train_range)) {
+        message(sprintf("Dropping %d samples / %d individuals below age %s (adults only; --keep_below_min_age to keep): %s",
+                        sum(d$age_below_train_range), length(unique(d$individualID[d$age_below_train_range])),
+                        a$min_train_age,
+                        paste(names(table(d$substudy[d$age_below_train_range])),
+                              table(d$substudy[d$age_below_train_range]), collapse = ", ")))
+        d <- d[!d$age_below_train_range, ]
+}
+if (!is.na(a$exclude_batches)) {
+        xb <- strsplit(a$exclude_batches, ",")[[1]]
+        if (!all(xb %in% d$substudy_batch)) stop("--exclude_batches not found: ", paste(setdiff(xb, d$substudy_batch), collapse = ", "))
+        drop <- d$substudy_batch %in% xb
+        message(sprintf("Dropping batches %s: %d samples of %d individuals, %d individuals left without any sample",
+                        paste(xb, collapse = ", "), sum(drop), length(unique(d$individualID[drop])),
+                        length(setdiff(d$individualID[drop], d$individualID[!drop]))))
+        d <- d[!drop, ]
+}
 
 # Residualisation on OOF controls
 ################################################################################
 d$in_resid_fit <- d$is_control & !is.na(d$age) & !d$age_topcoded & d$age >= a$min_train_age
+
+# 90+ level (decided 2026-12-21). The clock saturates at old ages, so extrapolating the
+# age curve to the imputed age of top-coded samples (about 94-95) overestimates their
+# expected predicted age. Instead, top-coded controls are added to the fit with their age
+# set to the top-coding floor and a 0/1 term: the gap of a top-coded sample is then
+# relative to top-coded controls (same cohort / region / fold offsets as everyone else).
+# in_resid_fit keeps its meaning (controls of known age); the added controls are flagged
+# in in_resid_fit_topcoded. age_model is the age that enters the residualisation.
+d$in_resid_fit_topcoded <- d$is_control & d$age_topcoded & !is.na(d$age_floor)
+use_tc <- !a$no_topcode_level && any(d$in_resid_fit_topcoded)
+if (a$no_topcode_level) d$in_resid_fit_topcoded <- FALSE
+d$topcoded_lvl <- as.numeric(d$age_topcoded)
+d$age_model <- d$age_used
+if (use_tc) {
+        d$age_model[d$age_topcoded] <- d$age_floor[d$age_topcoded]
+        message(sprintf("90+ level: %d top-coded control samples / %d individuals added to the residualisation fit (%s); top-coded ages set to the floor (%s)",
+                        sum(d$in_resid_fit_topcoded), length(unique(d$individualID[d$in_resid_fit_topcoded])),
+                        paste(names(table(d$substudy[d$in_resid_fit_topcoded])),
+                              table(d$substudy[d$in_resid_fit_topcoded]), collapse = ", "),
+                        paste(sort(unique(d$age_floor[d$age_topcoded])), collapse = ", ")))
+} else if (!a$no_topcode_level) message("No top-coded controls: no 90+ level fitted.")
 
 # Residualisation is done separately for each repeat, with the outer fold as an
 # extra factor (unless --no_fold_term), so that offsets between fold models are
@@ -137,13 +195,17 @@ reps <- sort(unique(pr_rep$rep))
 rep_dr <- lapply(reps, function(r) {
         rr <- pr_rep[pr_rep$rep == r, c("sample_id", "predicted_age")]
         dr <- d[, base_cols]
+        dr$age_used <- dr$age_model  # model age: floor for top-coded samples if use_tc
         dr$predicted_age <- rr$predicted_age[match(dr$sample_id, rr$sample_id)]
         fcol <- folds[[paste0("fold_r", r)]][match(dr$individualID, folds$individualID)]
         dr$fold_f <- factor(ifelse(dr$role == "external", "ext", fcol))
         dr
 })
-add_fold <- function(f) if (a$no_fold_term) f else update(f, . ~ . + fold_f)
-fit_set <- function(dr) dr[dr$in_resid_fit & !is.na(dr$predicted_age), ]
+add_fold <- function(f) {
+        if (use_tc) f <- update(f, . ~ . + topcoded_lvl)
+        if (a$no_fold_term) f else update(f, . ~ . + fold_f)
+}
+fit_set <- function(dr) dr[(dr$in_resid_fit | dr$in_resid_fit_topcoded) & !is.na(dr$predicted_age), ]
 
 # Formulas: DF in --resid_formula is the spline df; the linear version replaces
 # ns(age_used, ...) by age_used.
@@ -184,11 +246,13 @@ resid_with <- function(f) {
         G <- matrix(NA_real_, nrow(d), length(reps))
         vars <- intersect(all.vars(f)[-1], c("substudy", "substudy_batch", "region", "sex"))
         unfit <- NULL
+        tc_coef <- NULL
         for (j in seq_along(reps)) {
                 dr <- rep_dr[[j]]
                 ff <- add_fold(f)
                 fd <- fit_set(dr)
                 fit <- lm(ff, data = fd)
+                if (use_tc) tc_coef <- rbind(tc_coef, summary(fit)$coefficients["topcoded_lvl", 1:2])
                 ok <- !is.na(dr$age_used) & !is.na(dr$predicted_age) & dr$fold_f %in% unique(fd$fold_f)
                 for (v in vars) ok <- ok & dr[[v]] %in% unique(fd[[v]])
                 G[ok, j] <- dr$predicted_age[ok] - suppressWarnings(predict(fit, newdata = dr[ok, ]))
@@ -196,10 +260,12 @@ resid_with <- function(f) {
         }
         g <- rowMeans(G, na.rm = TRUE)
         g[is.nan(g)] <- NA
-        list(gap = g, unfit_levels = unfit)
+        list(gap = g, unfit_levels = unfit, tc_coef = tc_coef)
 }
 r_full <- resid_with(f_spl)
 d$gap_resid <- r_full$gap
+if (use_tc) message(sprintf("90+ level (spline model): %.2f y relative to the age curve at the floor (SE %.2f, samples taken as independent; mean over %d repeats)",
+                            mean(r_full$tc_coef[, 1]), mean(r_full$tc_coef[, 2]), length(reps)))
 d$gap_resid_ageonly <- resid_with(f_spl_age)$gap
 d$gap_resid_lin <- resid_with(f_lin)$gap
 d$gap_resid_ageonly_lin <- resid_with(f_lin_age)$gap
@@ -221,10 +287,10 @@ d$gap_regional_dev <- ifelse(d$individualID %in% names(n_reg)[n_reg >= 2],
 keep_cols <- c("sample_id", "specimenID", "individualID", "substudy", "substudy_batch",
                "tissue", "region", "is_postmortem", "sex", "race", "diagn_4BrainClck", "diagnosis",
                "has_genomics", "role", "RIN", "pmi", "age_label", "age", "age_topcoded",
-               "age_used", "age_below_train_range", "predicted_age", "predicted_age_sd",
+               "age_used", "age_model", "age_below_train_range", "predicted_age", "predicted_age_sd",
                "n_predictions", "gap_raw", "gap_resid", "gap_resid_ageonly", "gap_resid_lin",
                "gap_resid_ageonly_lin",
-               "gap_ind_mean", "gap_regional_dev", "in_resid_fit")
+               "gap_ind_mean", "gap_regional_dev", "in_resid_fit", "in_resid_fit_topcoded")
 d <- d[order(d$substudy, d$individualID, d$region), keep_cols]
 write.csv(d, file.path(wd, "sample_gaps.csv"), row.names = FALSE)
 

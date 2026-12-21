@@ -445,6 +445,16 @@ that list now and then; details live in the sections below and in `reports/`.
    genotype QC / PCs. Then per-cohort GWAS + fixed-effects meta-analysis (METAL / REGENIE),
    heterogeneity check.
 2. [ ] Sanity check: old global-SVA pipeline vs per-fold SVA case–control gaps.
+3. [ ] Audit follow-up (2026-12-20, [report](reports/2026-12-20_audit_code_results.md) section 1):
+   [x] under-20s excluded (see Decisions); [x] 90+ gaps about 4 y too low: 90+ level fitted on the
+   100 top-coded control samples (2026-12-21, see Decisions); [ ] cohort-specific age slopes above 70 (proposal: age terms within cohort in the
+   GWAS and in the disease × region models); [ ] sample map / keep lists to rebuild on the
+   adult-only v5 gaps with the 90+ level and without ROSMAP_4 (`gaps_2026-12-21_adults_tc90_noROSMAP4/`); [x] ROSMAP_4 batch
+   left out of the gaps (2026-12-21, see Decisions); [ ] **control definition to confirm with the
+   user**: `is_control` (clock training and residualisation, `cv_utils.R`) is
+   `diagn_4BrainClck == "Control"`, which the user called an old-paper variable (2026-12-21); it
+   differs from `diagnosis` (control diagnosis but not clock control: ROSMAP 276, MSBB 76, Mayo
+   39 individuals; clock control with another diagnosis: MSBB 23 AD, GTEx 45).
 
 ### Housekeeping
 - [ ] Clock v3 / v4 report in `reports/`; run record in `launch_cv.sh`.
@@ -833,6 +843,41 @@ map. LBP samples with missing ages (274 in November): none left in `sample_metad
 (515 LBP samples, all with an age).
 
 ## Decisions taken
+- Adults only (2026-12-20): individuals under 20 are excluded from the gaps (development is out of
+  scope; their gaps are extrapolations below the training range). `03_collect_gaps.R` drops them
+  by default (`--keep_below_min_age` restores them). On v5: 94 samples / 47 individuals, all
+  NABEC controls, all genotyped. Adult-only v5 gaps: `results/clock_cv_v5/gaps_2026-12-20_adults/`
+  (2,756 individuals, 2,402 genotyped with a gap; `gap_blup` r 0.9999 with the previous v5 gaps,
+  largest change 0.77 y). Superseded as GWAS phenotype by the 90+ level below. The gaps in `results/clock_cv_v5/`
+  itself still include the under-20s. Found in the
+  [audit](reports/2026-12-20_audit_code_results.md), section 1.
+- 90+ level (2026-12-21): the clock saturates at old ages (top-coded controls are predicted at
+  86.8 y on average), so residualising top-coded samples at their imputed age (about 94–95) gave
+  them gaps about 4 y too low. `03_collect_gaps.R` now adds the top-coded controls (v5: 100
+  samples / 47 individuals: ROSMAP 59, MSBB 24, Mayo 11, LBP 6) to the residualisation fit with
+  their age set to the top-coding floor (89 / 90) and a 0/1 term (`topcoded_lvl`); the imputed
+  age is only used for `gap_raw`. `--no_topcode_level` restores the old behaviour. New columns
+  in `sample_gaps.csv`: `age_model`, `in_resid_fit_topcoded` (`in_resid_fit` unchanged).
+  Adult-only v5 gaps with the 90+ level: `results/clock_cv_v5/gaps_2026-12-21_adults_tc90/`.
+  (Superseded by the set without ROSMAP_4, below.) Spline df still 4 by BIC; 90+ term −0.51 y (SE 0.65).
+  Mean `gap_resid`: top-coded controls −3.74 → 0.00, top-coded cases −2.38 → +1.44 (cases under
+  90: +1.57); individual SD of the BLUP model 4.01 → 3.69. Case − control difference of
+  individual mean gaps: ROSMAP 0.10 → 1.19, MSBB 1.75 → 2.07, Mayo 3.83 → 3.20, LBP 2.94 → 2.85.
+  Samples under 90: r 0.997 with the previous gaps; cohort / batch offsets move because the
+  top-coded controls now inform them (MSBB +0.39, ROSMAP_3 −0.41, ROSMAP_4 −2.38 y; others
+  within ±0.2). ROSMAP_4 has only 7 control individuals under 90 and 5 top-coded, and they
+  disagree by about 5.7 y, so its offset is poorly determined either way (106 case
+  individuals sit in that batch). 90+ gaps remain noisier (true age unknown): keep the 90+ indicator
+  downstream and the sensitivity analysis without them. The cohort-specific age slopes above 70
+  are still open.
+- ROSMAP_4 left out of the gaps (user, 2026-12-21): its batch offset rests on 12 control
+  individuals. `03_collect_gaps.R --exclude_batches ROSMAP_4` drops its samples before the
+  residualisation (fold models not refitted: its controls stay in the clock training). 234
+  samples of 118 individuals dropped; 5 individuals lose all their samples (3 genotyped); all
+  ROSMAP temporal cortex goes (118 samples). Gaps: `results/clock_cv_v5/gaps_2026-12-21_adults_tc90_noROSMAP4/`
+  (2,751 individuals, 2,399 genotyped with a gap; BIC df 4; 90+ term −1.13 y, SE 0.68; `gap_blup`
+  r 0.994 with the gaps including ROSMAP_4). **This is the GWAS phenotype**, replacing
+  `gaps_2026-12-21_adults_tc90/`.
 - Clock regions (2026-12-20): cerebellum (PCA outlier, as in the paper) and spinal cord (not
   brain) excluded from the clock, from v5 on.
 - Individual-level cross-fitting: training pool = all controls; folds over genotyped individuals
