@@ -40,6 +40,7 @@ PARALLEL=${PARALLEL:-8}   # local: folds run at the same time
 CORES=${CORES:-2}         # cores per fold for cv.glmnet
 OUTDIR=${OUTDIR:-results/clock_cv}
 EXCLUDE_REGIONS=${EXCLUDE_REGIONS:-cerebellum}   # comma-separated; v5 (2026-12-20): cerebellum,spinal_cord
+EXCLUDE_BATCHES=${EXCLUDE_BATCHES:-}              # substudy_batch levels left out of the gaps (03 only); v6: ROSMAP_4
 SCRIPTS=scripts/clock_cv
 
 for f in "$COUNTS" "$SAMP_MDAT" "$IND_MDAT"; do
@@ -53,6 +54,7 @@ if [[ -f $GENOTYPED ]]; then OPT_ARGS+=(--genotyped "$GENOTYPED"); echo "Genotyp
 else echo "No $GENOTYPED: using has_WGS / has_snpArray from $IND_MDAT"; fi
 LT_ARGS=()
 if [[ -f $LIFE_TABLE ]]; then LT_ARGS+=(--life_table "$LIFE_TABLE"); fi
+if [[ -n $EXCLUDE_BATCHES ]]; then LT_ARGS+=(--exclude_batches "$EXCLUDE_BATCHES"); echo "Batches left out of the gaps: $EXCLUDE_BATCHES"; fi
 FOLD_ARGS=("${MDAT_ARGS[@]}" --folds "$OUTDIR/folds.csv" --counts "$COUNTS" --gene_universe all --cores "$CORES" --outdir "$OUTDIR" "$@")
 
 run_fold() {  # rep fold

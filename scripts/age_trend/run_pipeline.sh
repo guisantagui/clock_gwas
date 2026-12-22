@@ -5,7 +5,7 @@
 # plots), for the unadjusted (primary) and the cell-adjusted (sensitivity)    #
 # versions, then 03 (cell types of the genes whose call changes).             #
 # From the project root:                                                       #
-#   CLOCK_DIR=results/clock_cv_v5 OUT_BASE=results/age_trend/clock_v5 \        #
+#   CLOCK_DIR=results/clock_cv_v6 OUT_BASE=results/age_trend/clock_v6 \        #
 #       bash scripts/age_trend/run_pipeline.sh [clock job id to wait for]      #
 # Outputs: $OUT_BASE/granular (primary), $OUT_BASE/granular_cell.             #
 # Env: CLOCK_DIR, OUT_BASE (required), CELL_PROPS (default                    #

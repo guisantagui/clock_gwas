@@ -3,7 +3,7 @@
 # Test damaging / adaptive clocks, step 2: one clock fold per task.            #
 #                                                                              #
 # Task t -> feature set SETS[t / NF], fold FOLDS[t % NF]. Same preprocessing,  #
-# folds and settings as clock v5 (results/clock_cv_v5), but the elastic net    #
+# folds and settings as clock v6 (results/clock_cv_v6), but the elastic net    #
 # only sees the genes of the feature set (02_run_fold.R --features), with the  #
 # set's penalty factors.                                                       #
 #                                                                              #
@@ -23,9 +23,9 @@ conda activate r-4.3.1
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
-CLOCK_DIR=${CLOCK_DIR:-results/clock_cv_v5}
-FEAT_DIR=${FEAT_DIR:-results/mr/full/clock_test/features}
-OUT_BASE=${OUT_BASE:-results/mr/full/clock_test}
+CLOCK_DIR=${CLOCK_DIR:-results/clock_cv_v6}
+FEAT_DIR=${FEAT_DIR:-results/mr/full/clock_test_v6/features}
+OUT_BASE=${OUT_BASE:-results/mr/full/clock_test_v6}
 EXCLUDE_REGIONS=${EXCLUDE_REGIONS:-cerebellum,spinal_cord}
 REP=${REP:-1}
 SETS=(strict_damaging strict_adaptive strict_causal lenient_damaging lenient_adaptive lenient_causal

@@ -229,6 +229,8 @@ in STATUS aim 5 item 5. Temporary files in `gwas_clock/mr/full/tmp/` can be dele
 
 ```bash
 micromamba activate mr      # or conda r-4.3.1: data.table + argparser are enough
+# Defaults: clock v6 (results/clock_cv_v6, results/age_trend/clock_v6), outputs in results/mr/full/clock_test_v6.
+# The first run (2026-12-20, clock v5) is in results/mr/full/clock_test.
 Rscript scripts/mr/06a_feature_sets.R                       # feature files per fold, seconds
 mkdir -p logs/mr/clock_test
 j=$(sbatch --parsable --array=0-53 scripts/mr/06b_test_clocks.sh)    # 9 sets x 6 folds, ~10 min
@@ -237,19 +239,19 @@ sbatch --dependency=afterany:$j -c 1 --mem=16G -t 30 -o logs/mr/clock_test/summa
 ```
 
 - `06a_feature_sets.R`: for each clock CV fold (default rep 1, folds 0-5), that fold's age-trend
-  calls (`results/age_trend/clock_v5/granular/calls_final_by_fold.tsv.gz`, up / down) × the MR
+  calls (`results/age_trend/clock_v6/granular/calls_final_by_fold.tsv.gz`, up / down) × the MR
   evidence (`main_results.tsv.gz`; outcomes pooled, ALS / stroke / IEAA / EEAA / brain age GM, WM
   and cerebellum eQTL sets excluded; genes with opposite MR signs excluded). Damaging = sign(age
   trend) = sign(MR), adaptive = opposite, causal = both. Pools: `strict` (FDR < 0.05 & PP.H4 ≥ 0.8),
   `lenient` (FDR & PP.H4 > PP.H3), `ying` (FDR only; penalty factor from the causality score
   |b/se| × PP.H4 as in Ying 2024, τ = 0.3). Output
-  `results/mr/full/clock_test/features/<pool>_<class>_rep<r>_fold<k>.tsv` (gene, penalty) and
+  `results/mr/full/clock_test_v6/features/<pool>_<class>_rep<r>_fold<k>.tsv` (gene, penalty) and
   `counts.tsv`.
-- `06b_test_clocks.sh`: `scripts/clock_cv/02_run_fold.R` with clock v5's folds, preprocessing and
+- `06b_test_clocks.sh`: `scripts/clock_cv/02_run_fold.R` with clock v6's folds, preprocessing and
   counts cache, and `--features` (the elastic net sees only the feature set's genes) →
-  `results/mr/full/clock_test/<pool>_<class>/rep1/fold<k>/`.
+  `results/mr/full/clock_test_v6/<pool>_<class>/rep1/fold<k>/`.
 - `06c_test_clocks_summary.R`: genes offered / kept, selected alpha, out-of-fold MAE and r in
-  held-out controls (folds 1-5), next to the full clock v5 → `results/mr/full/clock_test/summary.txt`.
+  held-out controls (folds 1-5), next to the full clock (controls aged 20 or more) → `results/mr/full/clock_test_v6/summary.txt`.
 
 ### Next (not written yet)
 

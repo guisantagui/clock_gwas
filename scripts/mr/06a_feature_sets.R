@@ -21,6 +21,8 @@
 # Classes: damaging (sign(trend) = sign(MR), MR + = worse ageing), adaptive,   #
 # causal (both).                                                               #
 #                                                                              #
+# Defaults: clock v6 calls, output results/mr/full/clock_test_v6 (the v5 run   #
+# of 2026-12-20 is in results/mr/full/clock_test).                             #
 # Output: <out>/<pool>_<class>_rep<r>_fold<k>.tsv (gene, penalty) and          #
 # <out>/counts.tsv.                                                            #
 ################################################################################
@@ -32,7 +34,7 @@ suppressPackageStartupMessages({
 
 p <- arg_parser("Damaging / adaptive feature sets per CV fold.")
 p <- add_argument(p, "--calls", help = "Age-trend calls by fold.",
-                  default = "results/age_trend/clock_v5/granular/calls_final_by_fold.tsv.gz")
+                  default = "results/age_trend/clock_v6/granular/calls_final_by_fold.tsv.gz")
 p <- add_argument(p, "--mr", help = "MR main results (05d).", default = "results/mr/full/summary/main_results.tsv.gz")
 p <- add_argument(p, "--rep", help = "Repeat.", default = 1L)
 p <- add_argument(p, "--folds", help = "Comma-separated folds.", default = "0,1,2,3,4,5")
@@ -40,7 +42,7 @@ p <- add_argument(p, "--exclude_outcomes", help = "Outcomes not used, comma-sepa
                   default = "als,stroke_any,stroke_is,stroke_svs,ieaa,eeaa,brainage_gm,brainage_wm")
 p <- add_argument(p, "--exclude_exposures", help = "Regex of exposures not used.", default = "cerebell")
 p <- add_argument(p, "--tau", help = "Ying penalty exponent.", default = 0.3)
-p <- add_argument(p, "--out", help = "Output dir.", default = "results/mr/full/clock_test/features")
+p <- add_argument(p, "--out", help = "Output dir.", default = "results/mr/full/clock_test_v6/features")
 a <- parse_args(p)
 
 dir.create(a$out, recursive = TRUE, showWarnings = FALSE)

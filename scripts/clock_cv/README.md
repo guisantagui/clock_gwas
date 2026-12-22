@@ -27,6 +27,11 @@ Inputs (from `scripts/parse_counts/parse_counts.R` and the HPC notebook):
 - Cerebellum is excluded by default (as in the paper). From v5 (2026-12-20) spinal cord is excluded
   too: `EXCLUDE_REGIONS=cerebellum,spinal_cord` (export it from the shell; `sbatch --export`
   splits values on commas). v5 run: `results/clock_cv_v5/run_info.txt`.
+- **Current: v6** (2026-12-21, `results/clock_cv_v6/run_info.txt`): v5 settings on the corrected control definition
+  (`diagn_4BrainClck` in the metadata regenerated 2026-12-21: MSBB controls on the corrected Braak / CERAD, GTEx
+  cerebrovascular / schizophrenia / unknown donors no longer controls). Gaps (03): adults only (samples under
+  `--min_train_age` dropped; `--keep_below_min_age`), 90+ level (top-coded controls in the residualisation fit with
+  a 0/1 term; `--no_topcode_level`), and without batch ROSMAP_4 (`EXCLUDE_BATCHES=ROSMAP_4` → `--exclude_batches`).
 - Inside each outer fold, everything is fit on the training controls and applied to the held-out
   samples one at a time, without their ages:
   1. gene filter (≥ 80 % zeros; mean count < 1 in every 5-year age bin)
@@ -49,10 +54,12 @@ Inputs (from `scripts/parse_counts/parse_counts.R` and the HPC notebook):
 ## Run
 ```bash
 bash scripts/clock_cv/launch_cv.sh            # K=5, N_REP=3, PARALLEL=8 folds at a time, CORES=2 each
-# as one SLURM job (how v4 / v5 were run; inputs and settings are env variables, see the header):
-export EXCLUDE_REGIONS=cerebellum,spinal_cord
-sbatch --export=ALL,OUTDIR=results/clock_cv_v5 --job-name=clock_cv_v5 \
-       --output=results/clock_cv_v5/clock_cv.out --error=results/clock_cv_v5/clock_cv.err \
+# as one SLURM job (how v4 / v5 / v6 were run; inputs and settings are env variables, see the header).
+# v6 (v5: the same without EXCLUDE_BATCHES and with clock_cv_v5):
+export EXCLUDE_REGIONS=cerebellum,spinal_cord EXCLUDE_BATCHES=ROSMAP_4
+mkdir -p results/clock_cv_v6
+sbatch --export=ALL,OUTDIR=results/clock_cv_v6 --job-name=clock_cv_v6 \
+       --output=results/clock_cv_v6/clock_cv.out --error=results/clock_cv_v6/clock_cv.err \
        scripts/clock_cv/launch_cv.sh
 ```
 or step by step:
@@ -72,8 +79,9 @@ Compare the gaps of two runs: `Rscript scripts/clock_cv/compare_gaps.R <old indi
 For a quick check, add `--debug_n_genes 600 --debug_n_train 300 --n_sv 3 --outdir results/clock_cv_debug` to 02.
 
 ## Outputs (`results/clock_cv/` by default; runs: `results/clock_cv_v4/` (cerebellum excluded),
-`results/clock_cv_v5/` (cerebellum + spinal cord excluded, current from 2026-12-20); each has
-`run_info.txt` with the command, input md5s and a `code/` snapshot, written by hand at submission:
+`results/clock_cv_v5/` (cerebellum + spinal cord excluded, 2026-12-20), `results/clock_cv_v6/` (v5 on the corrected
+controls, current from 2026-12-21); each has
+`run_info.txt` with the command, input md5s and (v4, v5) a `code/` snapshot, written by hand at submission:
 `launch_cv.sh` does not write them)
 - `folds.csv`, `folds_summary.txt`: fold assignment, counts by role/fold, 90+ among genotyped, genotyped N per region
 - `rep<r>/fold<k>/`: `predictions.csv`, `coefficients.csv`, `tuning.csv`, `clock.rds`, `log.txt`

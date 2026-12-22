@@ -848,6 +848,9 @@ length(unique(bs_ind_mdat$individualID)) == nrow(bs_ind_mdat)
 bs_dup_inds <- bs_ind_mdat$individualID[duplicated(bs_ind_mdat$individualID)]
 
 bs_ind_mdat$ageDeath <- round(bs_ind_mdat$ageDeath)
+# age_sampling (added to the individual metadata 2026-12-08) must be rounded too, or
+# individuals with several samples stay duplicated (41 in brainSeq_pII; cv_utils.R stops on that).
+if ("age_sampling" %in% colnames(bs_ind_mdat)) bs_ind_mdat$age_sampling <- round(bs_ind_mdat$age_sampling)
 bs_ind_mdat <- unique(bs_ind_mdat)
 
 length(unique(bs_ind_mdat$individualID)) == nrow(bs_ind_mdat)

@@ -94,8 +94,9 @@ cohorts become `cohort_driven`: excluded from the damaging / adaptive classifica
 mostly pseudogenes, snoRNAs and miRNA hosts. Every fold uses only its own 05 result (leakage rule).
 
 **Primary run:** unadjusted; cell-adjusted is the sensitivity analysis, and the one to pair with
-cell-type-specific eQTLs. **Current: clock v5** (`results/age_trend/clock_v5/granular` and
-`.../granular_cell`, from `run_pipeline.sh`, 2026-12-20; used by `scripts/mr/06a_feature_sets.R`).
+cell-type-specific eQTLs. **Current: clock v6** (corrected controls; `results/age_trend/clock_v6/granular` and
+`.../granular_cell`, from `run_pipeline.sh`, 2026-12-21; used by `scripts/mr/06a_feature_sets.R`). The clock v5 run
+(`results/age_trend/clock_v5/`, 2026-12-20) is kept.
 `granular_v2` / `granular_cell_v2` are the same pipeline on clock v4 (kept; v4 vs v5 fold-0 calls:
 Jaccard 0.83 for up and for down, no gene switches between up and down).
 
@@ -130,13 +131,13 @@ Outputs in `<dir>/region_trends/`: `region_trends_<tag>.tsv.gz` (gene × region)
 
 **Whole pipeline for a new clock run (`run_pipeline.sh`, 2026-12-20).** Submits 01 → 02 → 05 → 06 →
 07 (all ages and ≤ 70) + 04 plots for the unadjusted and cell-adjusted versions, then 03, as
-dependent SLURM jobs. Optional argument: a clock job id to wait for. Clock v5 (no spinal cord):
+dependent SLURM jobs. Optional argument: a clock job id to wait for. Clock v6:
 ```bash
-CLOCK_DIR=results/clock_cv_v5 OUT_BASE=results/age_trend/clock_v5 \
+CLOCK_DIR=results/clock_cv_v6 OUT_BASE=results/age_trend/clock_v6 \
     bash scripts/age_trend/run_pipeline.sh <clock job id>
 ```
-Outputs `results/age_trend/clock_v5/{granular,granular_cell}` (primary: `granular`). The v4 runs
-(`granular_v2`, `granular_cell_v2`) are kept. **Script defaults point to v5 since 2026-12-20**
-(`--clock_dir results/clock_cv_v5`, `--dir results/age_trend/clock_v5/granular`, cell-adjusted
-`.../clock_v5/granular_cell`); to rerun anything on v4, pass `--clock_dir results/clock_cv_v4` and the
-`_v2` directories explicitly. The commands above that name `granular_v2` are the record of the v4 runs.
+Outputs `results/age_trend/clock_v6/{granular,granular_cell}` (primary: `granular`). The v4 runs
+(`granular_v2`, `granular_cell_v2`) and the v5 run (`clock_v5/`) are kept. **Script defaults point to v6 since
+2026-12-22** (`--clock_dir results/clock_cv_v6`, `--dir results/age_trend/clock_v6/granular`, cell-adjusted
+`.../clock_v6/granular_cell`); to rerun anything on an older clock, pass `--clock_dir` and the output directories
+explicitly (v5: `results/clock_cv_v5`, `results/age_trend/clock_v5/...`; v4: `results/clock_cv_v4`, `_v2` directories). The commands above that name `granular_v2` are the record of the v4 runs.

@@ -83,8 +83,7 @@ cohorts should agree): `bash scripts/genotypes/02_03_check_results_liftover_and_
 
 ```bash
 bash scripts/genotypes/04_get_vcf_samples.sh     # -> $OUT/vcf_samples/{ampad,gtex,nabec,lbp}.txt (light, login node is fine)
-Rscript scripts/genotypes/make_sample_map.R \
-        --gaps results/clock_cv_v4/individual_gaps.csv    # default still points at the v2 clock (results/clock_cv)
+Rscript scripts/genotypes/make_sample_map.R     # --gaps defaults to the current clock, results/clock_cv_v6/individual_gaps.csv
 ```
 
 The VCF sample lists are the ground truth for who is genotyped (not the `has_WGS` metadata flags).
@@ -96,8 +95,9 @@ launcher) and `keep_<cohort>.txt`. Name translations it handles: AMP-AD specimen
 `get_nabec_wgs_samples.sh` is only an interactive check of the NABEC sample-info file.
 
 Since 2026-12-17 `lbp.txt` comes from the joint LBP BCF (step 7); the Sarek per-sample VCF names are
-kept in `lbp_dirs.tsv` as a cross-check (0 differences). Rerun 2026-12-17 with the v4 gaps; the
-2026-12-02 outputs are in `data/genotypes/backup_2026-12-02/`.
+kept in `lbp_dirs.tsv` as a cross-check (0 differences). Rerun 2026-12-17 with the v4 gaps (outputs in
+`data/genotypes/backup_2026-12-17_v4_gaps/`; the 2026-12-02 outputs are in `data/genotypes/backup_2026-12-02/`) and
+2026-12-22 with the clock v6 gaps (adults only, 90+ level, without ROSMAP_4): current `keep_<cohort>.txt`.
 
 ## 5. LBP: GVCF calling (done 2026-12-12)
 

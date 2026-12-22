@@ -46,7 +46,7 @@ p <- add_argument(p, "--nabec_info",
                   help = "NABEC dbGaP sample-info: the .tar.gz from phg001711, or the extracted sample-info.csv.")
 p <- add_argument(p, "--ind", default = "results/counts_parsed/individual_metadata_merged_rnaseq_filt.csv",
                   help = "Clock individual metadata.")
-p <- add_argument(p, "--gaps", default = "results/clock_cv/individual_gaps.csv",
+p <- add_argument(p, "--gaps", default = "results/clock_cv_v6/individual_gaps.csv",
                   help = "Individual gaps (03_collect_gaps.R); only used for has_gap / keep_<cohort>.txt.")
 p <- add_argument(p, "--outdir", default = "data/genotypes", help = "Output directory.")
 a <- parse_args(p)

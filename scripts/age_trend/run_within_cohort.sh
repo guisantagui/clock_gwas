@@ -5,9 +5,9 @@
 #   06_final_calls.R as a dependent job (afterok), so nothing has to wait in  #
 #   a login session.                                                           #
 # From the project root:                                                       #
-#   bash scripts/age_trend/run_within_cohort.sh results/age_trend/clock_v5/granular  #
+#   bash scripts/age_trend/run_within_cohort.sh results/age_trend/clock_v6/granular  #
 #   CELL_PROPS=results/deconvolution/cell_props_covariates.csv \               #
-#       bash scripts/age_trend/run_within_cohort.sh results/age_trend/clock_v5/granular_cell
+#       bash scripts/age_trend/run_within_cohort.sh results/age_trend/clock_v6/granular_cell
 # Env: CELL_PROPS (cell-adjusted runs: the same file as for 01), FORCE=1.     #
 ################################################################################
 set -euo pipefail

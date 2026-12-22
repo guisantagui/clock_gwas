@@ -17,11 +17,11 @@
 # 0), calls_final_stability.tsv.gz, calls_final_summary.txt.                  #
 #                                                                              #
 # Usage (env r-4.3.1): Rscript scripts/age_trend/06_final_calls.R \            #
-#                          --dir results/age_trend/clock_v5/granular                 #
+#                          --dir results/age_trend/clock_v6/granular                 #
 ################################################################################
 suppressPackageStartupMessages({library(argparser); library(data.table)})
 p <- arg_parser("Final age-trend calls with the within-cohort check")
-p <- add_argument(p, "--dir", help = "01 / 02 / 05 output directory", default = "results/age_trend/clock_v5/granular")
+p <- add_argument(p, "--dir", help = "01 / 02 / 05 output directory", default = "results/age_trend/clock_v6/granular")
 p <- add_argument(p, "--allow_missing", help = "proceed if some folds lack a 05 result", flag = TRUE)
 a <- parse_args(p)
 

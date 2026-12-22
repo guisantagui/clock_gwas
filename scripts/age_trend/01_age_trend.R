@@ -32,7 +32,7 @@
 # for the shape rule of 02_age_trend_calls.R and the plots of 04.            #
 #                                                                              #
 # Usage (from the project root; env r-4.3.1):                                 #
-#   Rscript scripts/age_trend/01_age_trend.R --clock_dir results/clock_cv_v5 \ #
+#   Rscript scripts/age_trend/01_age_trend.R --clock_dir results/clock_cv_v6 \ #
 #       --rep 1 --fold 1 --n_genes 500 --models granular,nested --cores 32 \   #
 #       --out results/age_trend/pilot                                          #
 # Full runs: --chunk i --n_chunks n (genes split in n chunks).                #
@@ -52,7 +52,7 @@ proj_scripts <- file.path((function() {
 source(file.path(proj_scripts, "clock_cv", "cv_utils.R"))
 
 p <- arg_parser("Per-gene age trends in the training controls of a clock fold.")
-p <- add_argument(p, "--clock_dir", help = "Cross-fitting run.", default = "results/clock_cv_v5")
+p <- add_argument(p, "--clock_dir", help = "Cross-fitting run.", default = "results/clock_cv_v6")
 p <- add_argument(p, "--rep", help = "Repeat.", default = 1L)
 p <- add_argument(p, "--fold", help = "Fold (0 = final model, all controls).", default = 1L)
 p <- add_argument(p, "--region_map", help = "tissue -> region -> macro_region.",

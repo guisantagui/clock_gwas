@@ -4,7 +4,8 @@
 # Per feature set: genes offered (06a), genes passing the expression filter,   #
 # genes kept by the elastic net (fold 0 = final clock; folds 1-5 = CV),        #
 # selected alpha, and held-out control performance (out-of-fold over folds    #
-# 1-5, controls only), next to the full clock (clock v5, same folds).          #
+# 1-5, controls only), next to the full clock (--clock_dir, same folds).       #
+# Controls of age >= --min_age only (adults, as in the clock).                 #
 # Output: <dir>/summary.txt, <dir>/summary.tsv                                 #
 ################################################################################
 
@@ -18,24 +19,25 @@ source(file.path((function() {
 })(), "..", "clock_cv", "cv_utils.R"))
 
 p <- arg_parser("Summary of the test clocks.")
-p <- add_argument(p, "--dir", help = "Test clock root.", default = "results/mr/full/clock_test")
-p <- add_argument(p, "--clock_dir", help = "Full clock (reference).", default = "results/clock_cv_v5")
+p <- add_argument(p, "--dir", help = "Test clock root.", default = "results/mr/full/clock_test_v6")
+p <- add_argument(p, "--clock_dir", help = "Full clock (reference).", default = "results/clock_cv_v6")
 p <- add_argument(p, "--rep", help = "Repeat.", default = 1L)
+p <- add_argument(p, "--min_age", help = "Minimum age of the controls in the performance metrics.", default = 20)
 p <- add_argument(p, "--samp_mdat", help = "Sample metadata.", default = "results/counts_parsed/sample_metadata_merged.csv")
 p <- add_argument(p, "--ind_mdat", help = "Individual metadata.",
                   default = "results/counts_parsed/individual_metadata_merged_rnaseq_filt.csv")
 a <- parse_args(p)
 
 s <- as.data.table(load_metadata(a$samp_mdat, a$ind_mdat, file.path(script_dir(), "..", "clock_cv", "region_map.csv")))
-ctl <- s[is_control == TRUE, .(sample_id, age)]
+ctl <- s[is_control == TRUE & !is.na(age) & age >= a$min_age, .(sample_id, age)]
 
-sets <- c("full_clock_v5", sort(list.dirs(a$dir, recursive = FALSE, full.names = FALSE)))
+sets <- c("full_clock", sort(list.dirs(a$dir, recursive = FALSE, full.names = FALSE)))
 sets <- setdiff(sets, "features")
 counts <- fread(file.path(a$dir, "features", "counts.tsv"))
 
 res <- list()
 for (st in sets) {
-        root <- if (st == "full_clock_v5") a$clock_dir else file.path(a$dir, st)
+        root <- if (st == "full_clock") a$clock_dir else file.path(a$dir, st)
         fd <- file.path(root, sprintf("rep%d", a$rep), sprintf("fold%d", 0:5))
         if (!all(file.exists(file.path(fd, "coefficients.csv")))) {
                 message("incomplete: ", st); next
@@ -50,7 +52,7 @@ for (st in sets) {
         pr <- merge(pr[in_training == FALSE], ctl, by = "sample_id")
         m <- metrics(pr$age, pr$predicted_age)
         cl <- sub("^[a-z]+_", "", st); pl <- sub("_.*", "", st)
-        offered <- if (st == "full_clock_v5") NA else counts[pool == pl & class == cl & fold == 0, n_genes]
+        offered <- if (st == "full_clock") NA else counts[pool == pl & class == cl & fold == 0, n_genes]
         res[[st]] <- data.table(set = st, offered_fold0 = offered, pass_filter_fold0 = pass[1],
                                 genes_final_clock = nz[1], genes_cv_median = median(nz[-1]),
                                 alpha_fold0 = alpha[1], oof_n = m$n, oof_mae = round(m$mae, 2),

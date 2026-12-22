@@ -1,6 +1,6 @@
 # Project status: brain clock age-acceleration GWAS
 
-_Last updated: 2026-12-20 evening (clock v5, full MR run, classification outcomes, test damaging / adaptive clocks, README review; day report: [2026-12-20](reports/2026-12-20_clock_v5_full_mr_test_clocks.md); 2026-12-17 to 2026-12-19 only in this file)._ Short, living summary of where the project stands.
+_Last updated: 2026-12-22 (audit fixes: adults only, 90+ level, ROSMAP_4 out; corrected controls → clock v6, v6 age trends, classification and sample map on v6: see Decisions; before that: 2026-12-20 evening, clock v5, full MR run, classification outcomes, test damaging / adaptive clocks, README review; day report: [2026-12-20](reports/2026-12-20_clock_v5_full_mr_test_clocks.md); 2026-12-17 to 2026-12-19 only in this file)._ Short, living summary of where the project stands.
 Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.md).
 
 ## To do (in order; update as we go)
@@ -439,19 +439,100 @@ that list now and then; details live in the sections below and in `reports/`.
 7. [ ] LINCS extension (see aim 5): NPC / neuron DEGs with the metabognn limma pipeline, L1000
    coverage check, readouts, DrugAge enrichment.
 
+#### Open issue: the damaging / adaptive gene sets are not independent signals (audit finding 2; discussed 2026-12-22)
+Source: [audit](reports/2026-12-20_audit_code_results.md) section 2, recomputed on clock v6
+(fold 0 sets of `results/mr/full/clock_test_v6/features/`; loci = supported genes chained when
+< 1 Mb apart; positions from the MetaBrain cortex gene table). Nothing below is implemented yet.
+
+**The problem.**
+- The Wald ratio is computed at one SNP (outcome effect / eQTL effect of that SNP). It is a
+  causal estimate for the gene only if the SNP acts on the outcome through that gene's
+  expression. The published summary statistics are per-SNP marginal associations, so LD is not
+  handled anywhere upstream.
+- SNP → expression is real for every gene with a significant eQTL. Expression → outcome is not
+  established for each: if the SNP acts through gene A, a co-regulated neighbour B passes MR
+  and colocalisation with the same SNP (bystander). Colocalisation cannot separate A from B
+  when they share the signal.
+- The class of a gene is the product of three signs: SNP → outcome, SNP → expression, age trend.
+  For a bystander the label is uninformative.
+- Long-range LD regions are the extreme case (one haplotype or one very strong signal covers
+  many genes): MHC (chr6 25–34 Mb), 17q21.31 inversion (chr17 45–47 Mb), APOE region (chr19
+  43.6–45.1 Mb; the outcome signal is most likely the e4 coding change, not expression).
+
+**Numbers on v6 (fold 0).**
+
+| Set | Genes with a position | Loci | Multi-gene loci (genes) | Loci with both classes | v5: multi-gene / both |
+|---|---|---|---|---|---|
+| Strict (62 damaging / 52 adaptive) | 113 | 93 | 12 (32) | 6 (18 genes) | 16 / 7 |
+| FDR only (228 / 223) | 439 | 291 | 81 (229) | 51 | 95 / 60 |
+
+How the two classes arise within a locus:
+
+| Route | Strict | FDR only |
+|---|---|---|
+| Same MR sign, opposite age trends | 3 | 24 |
+| Opposite MR sign on the same outcome | 1 | 15 |
+| Opposite MR sign, each gene on a different outcome | 2 | 12 |
+
+- Only the last route is compatible with one SNP having opposite effects on two harmful
+  traits, and it is not shown there (different outcomes, usually different SNPs).
+- Example of the first route: GPNMB (up, damaging; positive control) and NUP42 (down, adaptive),
+  both supported for PD with the same MR sign. Real if both are causal; if only GPNMB is, the
+  NUP42 label is wrong. The data cannot tell.
+- Long-range regions in the strict set: 17q21 inversion KANSL1 (adaptive), NMT1, DCAKD, PLEKHM1
+  (damaging), each on a different trait (the 1 Mb chaining also links GRN, a positive control
+  about 1 Mb upstream: keep it separate); MHC HLA-E, ZSCAN26; 16p11.2 TMEM219, MAPK3, CCDC189,
+  HSD3B7 (all adaptive); none near APOE (FDR-only set: CEACAM19; MHC: one locus of 20 genes).
+- Evidence per gene (strict): 101 of the 114 genes rest on a single outcome, 93
+  on a single eQTL set; 93.5% of supported pairs are single-instrument Wald ratios; 61 of 1,278
+  supported pairs are HEIDI-flagged.
+
+**Decided with the user (2026-12-22).**
+- Do **not** prune to one gene per locus. The aim is genes whose expression is causally related
+  to the outcomes and their dynamics with age; several genes from one signal are acceptable if
+  the biology is real, and may be worth exploring as a group (to be tested against a background
+  of neighbouring genes). The sets are small, so filtering is to be avoided. Collinearity in
+  the clocks is handled by the regularisation.
+- What remains an issue is the damaging / adaptive label of bystanders, not collinearity.
+
+**Proposal (not implemented, not yet agreed): annotate, do not filter.**
+1. Locus annotation in `06a_feature_sets.R`: locus ID, number of supported genes in the locus,
+   whether it holds both classes and by which route, flag for MHC / 17q21.31 / APOE.
+2. Distinct or shared eQTL signal within multi-gene loci: LD between the genes' lead eQTL SNPs
+   (1000G EUR reference already built). Distinct signals of which one colocalises → resolved;
+   shared signal → not resolvable with these data.
+3. Evidence that does not go through LD, as a lookup for the unresolved genes: rare-variant
+   burden tests (exome, gene-specific), brain / CSF pQTL MR, curated locus-to-gene scores
+   (Open Targets), consistency across eQTL sets and regions. None proves causality; burden tests
+   will be silent for most genes.
+4. Optional: joint modelling of the genes at a locus (FOCUS / cTWAS: posterior per gene); more
+   work, and cannot split genes that share one variant either.
+5. Confidence tiers, used as annotation or as penalty weights (the FDR-only set already has
+   penalty factors), not as a cut:
+   - A: only supported gene at its locus, or resolved by 2, or with independent support (3);
+   - B: shares its signal with supported genes of the same class;
+   - C: shares its signal with genes of the other class, or in MHC / 17q21.31 / APOE.
+6. Report the damaging vs adaptive results with all genes and with tier A only (strict set:
+   without the 6 mixed loci 96 of 114 genes remain); permutation / enrichment tests shuffle
+   labels by locus, not by gene.
+7. Still from the audit: gene-level multiple-testing correction across the pooled exposure ×
+   outcome families (286 families; 2,319 genes with ≥ 1 FDR hit); random-gene baseline (the v6
+   test clocks predict age about equally well for damaging and adaptive sets of the same size:
+   strict 8.30 / 8.16 y, FDR-only 6.98 / 6.99 y, full clock 4.85 y); gene sets built without a
+   disease's own GWAS when testing against that disease.
+
 ### Next: clock / GWAS phenotype
 1. [ ] REGENIE phenotype / covariate files per cohort (`gap_blup`, INT within cohort, n_regions,
    90+ indicator, diagnosis, PCs); `scripts/gwas/prepare_inptus.sh` is still a stub. After
    genotype QC / PCs. Then per-cohort GWAS + fixed-effects meta-analysis (METAL / REGENIE),
    heterogeneity check.
 2. [ ] Sanity check: old global-SVA pipeline vs per-fold SVA case–control gaps.
-3. [ ] Audit follow-up (2026-12-20, [report](reports/2026-12-20_audit_code_results.md) section 1):
+3. [ ] Audit follow-up (2026-12-20, [report](reports/2026-12-20_audit_code_results.md) section 1; section 2, the gene sets, is under "Next: aim 5": open issue subsection):
    [x] under-20s excluded (see Decisions); [x] 90+ gaps about 4 y too low: 90+ level fitted on the
    100 top-coded control samples (2026-12-21, see Decisions); [ ] cohort-specific age slopes above 70 (proposal: age terms within cohort in the
-   GWAS and in the disease × region models); [ ] sample map / keep lists to rebuild on the
-   adult-only v5 gaps with the 90+ level and without ROSMAP_4 (`gaps_2026-12-21_adults_tc90_noROSMAP4/`); [x] ROSMAP_4 batch
-   left out of the gaps (2026-12-21, see Decisions); [ ] **control definition to confirm with the
-   user**: `is_control` (clock training and residualisation, `cv_utils.R`) is
+   GWAS and in the disease × region models); [x] sample map / keep lists rebuilt
+   on the clock v6 gaps (2026-12-22); [x] ROSMAP_4 batch
+   left out of the gaps (2026-12-21, see Decisions); [x] control definition (resolved 2026-12-21: metadata corrected upstream, clock v6; see Decisions): `is_control` (clock training and residualisation, `cv_utils.R`) is
    `diagn_4BrainClck == "Control"`, which the user called an old-paper variable (2026-12-21); it
    differs from `diagnosis` (control diagnosis but not clock control: ROSMAP 276, MSBB 76, Mayo
    39 individuals; clock control with another diagnosis: MSBB 23 AD, GTEx 45).
@@ -501,6 +582,9 @@ transcriptomic age gap (predicted − chronological, residualised on controls), 
 brain region; plus disease associations of (regional) acceleration.
 
 ### Main aims (agreed 2026-12-08)
+**Priority (user, 2026-12-22):** the gap GWAS (aims 1–3) is exploratory, done because the data are
+there; with about 2,400 genotyped individuals it is underpowered and is **not the primary
+analysis**. The primary line is the damaging / adaptive gene classification and clocks (aim 5).
 1. **GWAS of brain transcriptomic age acceleration** (REGENIE): global `gap_blup` (all genotyped
    individuals, ~2,460 with a gap in v4), with per-region gaps as secondary phenotypes.
 2. **Age-dependent genetic effects**: SNP × age interaction on the gap, to find variants whose effect
@@ -843,6 +927,47 @@ map. LBP samples with missing ages (274 in November): none left in `sample_metad
 (515 LBP samples, all with an age).
 
 ## Decisions taken
+- Control definition corrected, clock v6 launched (2026-12-21). `diagn_4BrainClck` (stricter than
+  each cohort's diagnosis: Braak thresholds etc.) defines the clock controls. Two errors fixed
+  upstream by the user: MSBB controls were defined on the uncorrected Braak / CERAD (Aug 2025
+  metadata correction) and GTEx cerebrovascular / schizophrenia / unknown donors counted as
+  controls. Metadata regenerated (notebook steps + `parse_counts.R`, jobs 16961050 / 16961239):
+  control individuals MSBB 25 → 78, GTEx 351 → 306; only `diagn_4BrainClck` changed in the sample
+  metadata, `counts_merged.csv` is byte-identical. Previous files:
+  `results/metadata_backup_2026-12-21_before_msbb_gtex_fix/`. The individual file lost
+  `used_in_clock_training` (old published clock, not needed) and gained `age_sampling`,
+  `is_postmortem`. Notes: the notebook reads GTEx metadata and writes NABEC / BrainSeq metadata
+  under `/work/projects/car_t_methylome/gwas_clock/results/`, while `parse_counts.R` reads
+  scratch (GTEx read from scratch in the exported copy that was run; NABEC / BrainSeq files copied
+  to scratch by hand); the `_not_train` block of `parse_counts.R` was not run (it would write
+  empty files without `used_in_clock_training`); `parse_counts.R` now rounds `age_sampling` of
+  BrainSeq before deduplicating (41 duplicated individuals otherwise).
+  **Clock v6** = v5 settings on the corrected controls, new folds: job 16961599,
+  `results/clock_cv_v6/` (`run_info.txt`); its gaps are adults only, with the 90+ level and without
+  ROSMAP_4 (`launch_cv.sh` got `EXCLUDE_BATCHES`). Age trends on v6:
+  `results/age_trend/clock_v6/` (jobs 16961600–16961614, list in
+  `results/clock_cv_v6/age_trend_jobs.txt`). v5 and all gaps above use the old controls.
+  **Finished 2026-12-21** (clock 49 min; all age-trend jobs completed). v6 vs v5, held-out
+  controls: MAE 4.80 vs 4.73, r 0.905 vs 0.899 (n 2,831 vs 2,978). Gaps: 2,745 individuals, 2,399
+  genotyped; BIC df 4; 90+ term −0.84 y (SE 0.61; 152 top-coded control samples / 61 individuals);
+  `gap_blup` r 0.94 with the v5 gaps under the same gap settings. Age trends (fold 0,
+  unadjusted): up 2,436 / down 2,406 (v5: 2,725 / 2,868), cohort_driven 386; of the 5,593 v5
+  up / down genes 4,070 keep their call, 0 change direction, 767 genes are new; median fold
+  agreement of up / down calls 0.93 (v5 0.80–0.87). Cell-adjusted: up 2,305 / down 1,880.
+- **v6 is the current clock everywhere (2026-12-22).** Defaults switched from v5 to v6 in
+  `scripts/age_trend/*` (`--clock_dir`, `--dir`), `scripts/mr/06a–06c` and
+  `scripts/genotypes/make_sample_map.R` (`--gaps results/clock_cv_v6/individual_gaps.csv`); READMEs
+  of `clock_cv`, `age_trend`, `mr`, `genotypes` updated; `results/clock_cv_v6/code/` holds the clock
+  code used. The MR itself (steps 1–5) does not depend on the clock and was not rerun.
+  - Sample map / keep lists rebuilt on the v6 gaps (previous, v4 gaps:
+    `data/genotypes/backup_2026-12-17_v4_gaps/`): `genotyped_individuals.txt` unchanged (2,495);
+    keep lists ampad 1,468 → 1,465, gtex 388 → 378, lbp 405, nabec 214 → 167 (under-20s); 2,399
+    genotyped individuals with a gap.
+  - Damaging / adaptive classification on the v6 calls: `results/mr/full/clock_test_v6/` (the v5
+    run stays in `results/mr/full/clock_test/`). Fold 0, strict: 62 damaging / 52 adaptive (v5 67 /
+    59; 57 and 43 shared, no gene changes class); lenient 158 / 151 (183 / 168); FDR-only 228 /
+    223 (263 / 241). Test clocks: jobs 16984749 (06b) / 16984750 (06c), `summary.txt` there.
+    `06c` now counts only controls aged 20 or more.
 - Adults only (2026-12-20): individuals under 20 are excluded from the gaps (development is out of
   scope; their gaps are extrapolations below the training range). `03_collect_gaps.R` drops them
   by default (`--keep_below_min_age` restores them). On v5: 94 samples / 47 individuals, all
