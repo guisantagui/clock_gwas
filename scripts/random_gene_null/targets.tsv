@@ -1,0 +1,5 @@
+target	root	pool
+pooled_strict	results/mr/full/clock_test_v6	strict
+ageing_strict	results/mr/full/clock_test_v6_fam_ageing	strict
+cognition_strict	results/mr/full/clock_test_v6_fam_cognition	strict
+brain_strict	results/mr/full/clock_test_v6_fam_brain	strict

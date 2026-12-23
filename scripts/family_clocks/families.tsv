@@ -1,0 +1,5 @@
+family	label	outcomes
+ageing	General ageing (lifespan, healthspan, frailty, self-rated health, physical decline)	gip1,gip1adj,healthy_ageing,parental_lifespan,longevity90,healthspan,frailty,selfrated_health,phys_decline
+cognition	Cognition (intelligence, cognitive decline)	intelligence,cog_decline
+brain	Brain structure (BIG40 volumes, white matter hyperintensities, MRI brain age)	brainage_gwm,big40_grey,big40_brain,big40_hippo_l,big40_hippo_r,big40_vent_l,big40_vent_r,big40_wmh
+braincog	Brain structure + cognition (brain-relevant outcomes together)	brainage_gwm,big40_grey,big40_brain,big40_hippo_l,big40_hippo_r,big40_vent_l,big40_vent_r,big40_wmh,intelligence,cog_decline

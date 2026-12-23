@@ -1,6 +1,6 @@
 # Project status: brain clock age-acceleration GWAS
 
-_Last updated: 2026-12-22 (audit fixes: adults only, 90+ level, ROSMAP_4 out; corrected controls → clock v6, v6 age trends, classification and sample map on v6: see Decisions; before that: 2026-12-20 evening, clock v5, full MR run, classification outcomes, test damaging / adaptive clocks, README review; day report: [2026-12-20](reports/2026-12-20_clock_v5_full_mr_test_clocks.md); 2026-12-17 to 2026-12-19 only in this file)._ Short, living summary of where the project stands.
+_Last updated: 2026-12-22 (report: [2026-12-22](reports/2026-12-22_audit_fixes_clock_v6_locus_tiers.md); audit fixes: adults only, 90+ level, ROSMAP_4 out; corrected controls → clock v6, v6 age trends, classification and sample map on v6: see Decisions; before that: 2026-12-20 evening, clock v5, full MR run, classification outcomes, test damaging / adaptive clocks, README review; day report: [2026-12-20](reports/2026-12-20_clock_v5_full_mr_test_clocks.md); 2026-12-17 to 2026-12-19 only in this file)._ Short, living summary of where the project stands.
 Dated write-ups with numbers and conclusions go in [`reports/`](reports/README.md).
 
 ## To do (in order; update as we go)
@@ -495,7 +495,39 @@ How the two classes arise within a locus:
   the clocks is handled by the regularisation.
 - What remains an issue is the damaging / adaptive label of bystanders, not collinearity.
 
-**Proposal (not implemented, not yet agreed): annotate, do not filter.**
+**Implemented 2026-12-22 (agreed with the user): locus / tier annotation and masked sensitivity run.**
+- `scripts/mr/06a_feature_sets.R` writes `features/gene_table.tsv` and has `--mask_regions`;
+  new `scripts/mr/06d_locus_tiers.R` → `features/locus_tiers.tsv`, `locus_tiers_summary.txt`
+  (points 1, 2 and 5 of the proposal below; nothing is filtered). Two genes share a signal if
+  their lead instrument SNPs have r² ≥ 0.2 (1000G EUR).
+- v6, fold 0, `results/mr/full/clock_test_v6/features/` (loci here use the lead-SNP position for
+  genes without a gene position, so every gene is placed: strict 94 loci, FDR-only 293):
+
+  | Pool | Genes | Tier A | Tier B | Tier C |
+  |---|---|---|---|---|
+  | Strict | 114 | 87 (49 damaging / 38 adaptive) | 10 (4 / 6) | 17 (9 / 8) |
+  | Lenient | 309 | 242 (132 / 110) | 26 (8 / 18) | 41 (18 / 23) |
+  | FDR only | 451 | 340 (181 / 159) | 31 (8 / 23) | 80 (39 / 41) |
+
+  - Tier A: only supported gene of its locus (strict 80, FDR-only 209) or a signal distinct from
+    the other genes of the locus (strict 7 of the 32 genes in multi-gene loci; FDR-only 131 of
+    240). GRN is distinct from the 17q21.31 genes (r² 0.01): tier A.
+  - Strict tier C: the 6 genes in MHC / 17q21.31 plus 11 genes sharing a signal with a gene of
+    the other class (chr2 GCC2 / LIMS1, r² 0.83; chr2 LANCL1 / CPS1, r² 1.0; chr7 NUP42 / GPNMB,
+    r² 0.84; chr9 WDR38 / ARPC5L / SCAI / PPP6C / RABEPK). Strict tier B: AREL1 / PROX2, the four
+    16p11.2 genes, HP / HPR, LIME1 / SLC2A4RG.
+- Masked sensitivity run (MHC 6:25–34 Mb, 17q21.31 17:45–47 Mb, APOE 19:43.6–45.1 Mb; gene
+  position or lead SNP in the region): `results/mr/full/clock_test_v6_masked/`. Fold 0 sets:
+  strict 58 damaging / 50 adaptive (unmasked 62 / 52), lenient 154 / 144 (158 / 151), FDR-only
+  215 / 209 (228 / 223). Test clocks (jobs 16988934 / 16988935, all completed): held-out MAE
+  masked vs unmasked, strict damaging 8.30 vs 8.30, strict adaptive 8.19 vs 8.16, lenient 7.48 vs
+  7.53 and 7.41 vs 7.36, FDR-only 7.19 vs 6.98 and 7.07 vs 6.99. The mask does not change the age
+  prediction of the test clocks; whether it changes disease / stage / region associations is not
+  tested yet (the clocks are not applied to cases yet).
+- Not done: independent evidence (point 3), joint modelling (4), tier-A-only and locus-level
+  permutation analyses (6), gene-level correction and random-gene baseline (7).
+
+**Proposal: annotate, do not filter.**
 1. Locus annotation in `06a_feature_sets.R`: locus ID, number of supported genes in the locus,
    whether it holds both classes and by which route, flag for MHC / 17q21.31 / APOE.
 2. Distinct or shared eQTL signal within multi-gene loci: LD between the genes' lead eQTL SNPs
@@ -520,6 +552,268 @@ How the two classes arise within a locus:
    test clocks predict age about equally well for damaging and adaptive sets of the same size:
    strict 8.30 / 8.16 y, FDR-only 6.98 / 6.99 y, full clock 4.85 y); gene sets built without a
    disease's own GWAS when testing against that disease.
+
+#### To do: validation of the damaging / adaptive classes (discussed 2026-12-22; nothing run yet)
+Background (user, 2026-12-22). The label combines the MR sign (effect of a lifelong, genetically
+set expression level on outcome risk) with the age trend in healthy adults. Expression in
+diseased tissue is a third thing, mostly a consequence of disease (cell loss, reactive glia,
+compensation), and need not follow the healthy-ageing direction. So "disease pushes the damaging
+clock more than the adaptive one" is **not** assumed: compensation also changes in disease. The
+relationship between expression and phenotype is probably not the same as between expression
+and age; this is a limitation to state (shared with Ying 2024), not testable with these data.
+
+"Stratum" below = one cohort × region × disease combination (not a cell type).
+
+- [x] **Cognitive and pathology variables per cohort** (checked 2026-12-22; individuals with a v6
+  gap). The resilience test is possible in ROSMAP and MSBB.
+
+  | Cohort | Individuals | Braak | CERAD | Other pathology | Cognition |
+  |---|---|---|---|---|---|
+  | ROSMAP | 1,143 | 1,143 | 1,143 | – | not in the merged metadata, but in `data/metadata/AMP_AD/ROSMAP/ROSMAP_clinical.csv`: last-visit MMSE (1,142), final clinical diagnosis `cogdx` (1,142), education, age at last visit |
+  | MSBB | 309 | 309 | 309 | plaque mean (217) | CDR (309; merged metadata) |
+  | Mayo | 270 | 269 | – | Thal (221) | none |
+  | LBP | 408 | – | – | – | none (living donors, mostly PD) |
+  | GTEx, NABEC, BrainSeq | 568 | – | – | – | none |
+
+  - ROSMAP, Braak × final clinical diagnosis: Braak 3–4: 249 no impairment, 167 MCI, 186 AD
+    dementia; Braak 5–6: 28 / 48 / 204; Braak 0–2: 86 / 45 / 29. Enough spread of cognition at a
+    given pathology level, above all at Braak 3–4.
+  - MSBB: CDR 0 to 5 well spread (39 / 43 / 31 / 41 / 67 / 40 / 48 for 0, 0.5, 1, 2, 3, 4, 5).
+  - Clock controls have Braak ≤ 3 by definition, so "within controls" covers Braak 0–3 only.
+  - To do: carry MMSE, `cogdx` and education into the merged metadata (not done).
+- [x] **Resilience test, first run (2026-12-22).** Among individuals with similar pathology (Braak,
+  CERAD), is a higher adaptive gap associated with better cognition and a higher damaging gap
+  with worse? Code, launcher and instructions: `scripts/resilience_analysis/` (README there).
+  Results: `results/resilience/{clock_test_v6,clock_test_v6_masked,clock_test_v6_noNDD}/summary.txt`.
+  ROSMAP: final clinical diagnosis (3 ordered levels) and last-visit MMSE, n 1,125 / 1,142; MSBB:
+  CDR, n 309. Odds ratios per SD of gap for a worse cognitive category, adjusted for Braak + CERAD
+  (+ age, sex, education in ROSMAP); nominal p values.
+
+  | | ROSMAP strict | ROSMAP FDR-only | MSBB strict | MSBB FDR-only |
+  |---|---|---|---|---|
+  | Damaging alone | 1.27 (p 7e-5) | 1.44 (p 7e-9) | 1.36 (p 0.007) | 1.47 (p 0.002) |
+  | Adaptive alone | 1.14 (p 0.03) | 1.26 (p 2e-4) | 1.28 (p 0.03) | 1.57 (p 3e-4) |
+  | Joint: damaging | 1.28 (p 8e-4) | 1.38 (p 3e-6) | 1.27 (p 0.09) | 1.21 (p 0.21) |
+  | Joint: adaptive | 0.98 (p 0.83) | 1.10 (p 0.18) | 1.11 (p 0.43) | 1.40 (p 0.02) |
+  | Damaging − adaptive | 1.30 (p 0.04) | 1.26 (p 0.05) | 1.14 (p 0.59) | 0.86 (p 0.56) |
+  | Full clock alone | 1.40 (p 1e-7) | | 2.00 (p 1e-7) | |
+
+  - **No clock is associated with better cognition.** A higher gap of every clock, adaptive
+    included, goes with worse cognition at the same pathology. The "adaptive = protective"
+    reading is not supported.
+  - **Damaging vs adaptive:** in ROSMAP the damaging gap carries the association in the joint
+    model and the adaptive gap adds nothing (strict and FDR-only; MMSE strict: difference −1.8
+    points per SD, p 5e-4), but the lenient pool shows no difference (p 0.79) and MSBB does not
+    replicate it (FDR-only: reversed direction, not significant). Weak, inconsistent evidence.
+  - The full clock associates with cognition at least as strongly as any gene set (it is also
+    far more accurate), so the sets do not add resilience signal beyond the general clock.
+  - Masking MHC / 17q21.31 / APOE changes nothing (ROSMAP strict difference 1.27, p 0.06; FDR-only
+    1.26, p 0.05).
+  - Sets without the AD / PD / LBD outcomes (`clock_test_v6_noNDD`: strict 49 damaging / 41
+    adaptive, FDR-only 207 / 210; jobs 16997283 / 16997580, all completed): same picture, so
+    the result is not circular with the disease GWAS. Every single-clock OR stays above 1 (ROSMAP
+    strict damaging 1.25, adaptive 1.12; FDR-only 1.42 / 1.34; MSBB strict 1.37 / 1.29; FDR-only
+    1.44 / 1.58). Damaging − adaptive: ROSMAP strict 1.30 (p 0.05; MMSE −1.55 points, p 0.002),
+    but ROSMAP FDR-only 1.11 (p 0.37), lenient 1.02 (p 0.87), MSBB strict 1.13 (p 0.60), MSBB
+    FDR-only 0.81 (p 0.41). The damaging > adaptive difference holds only in the ROSMAP strict set.
+  - **Braak stage at the same age** (`03_braak_association.R`, 2026-12-23; `braak_summary.txt`;
+    OR per SD of gap for a higher Braak stage, non-controls, adjusted for age and sex). Every
+    gap goes up with Braak, adaptive as much as damaging, and the full clock most:
+
+    | | ROSMAP (1,052) | MSBB (237) | Mayo (234) |
+    |---|---|---|---|
+    | Strict damaging / adaptive | 1.09 / 1.08 (ns) | 1.67 / 1.46 | 1.64 / 1.60 |
+    | FDR-only damaging / adaptive | 1.21 / 1.37 | 2.12 / 2.13 | 1.78 / 2.20 |
+    | Full clock | 1.41 | 2.38 | 2.81 |
+    | Damaging − adaptive, strict | 1.03 (p 0.83) | 1.39 (p 0.27) | 0.99 (p 0.98) |
+    | Damaging − adaptive, FDR-only | 0.81 (p 0.05) | 1.09 (p 0.79) | 0.70 (p 0.19) |
+
+    No difference between the classes in their relation to Braak; where there is a trend
+    (FDR-only, ROSMAP and Mayo) the adaptive gap tracks Braak more. Compatible with adaptive
+    genes responding to pathology (compensation; user, 2026-12-23), and equally with both sets
+    reading the same disease-related expression shift.
+  - ROSMAP last-visit MMSE does separate the clinical groups (no impairment 28.0, MCI 25.6, AD
+    dementia 12.9; clock controls 28.2, non-controls 20.2).
+  - Limits: nominal p values, many models, no label-shuffle / random-gene null; damaging and
+    adaptive gaps are correlated (r 0.45–0.68); ROSMAP cognition is not in the merged metadata
+    (read from `ROSMAP_clinical.csv`).
+- [x] **Label validation without clock fits (2026-12-23; `scripts/label_validation/`, README
+  there; results in `results/label_validation/`).** One check per half of the label.
+  - **Age trend: replicates.** BrainSeq phase II is in the clock's training controls
+    (`always_train`), so it cannot replicate the calls as they are (an earlier statement that it
+    was unused was wrong). Leave-one-cohort-out instead (job 17007009): slopes re-estimated
+    without it (2,473 samples, 714 individuals) vs slopes in it alone (413 samples, 247
+    individuals, ages 20–84, DLPFC + hippocampus). Same sign in BrainSeq phase II: v6 up calls
+    89.0%, down calls 92.6% (no_trend 62.5%); among genes nominally significant there 98%.
+    Damaging / adaptive sets: strict 91.9% / 94.2%, lenient 90.5% / 88.1%, FDR-only 92.1% / 89.2%
+    (slope correlation 0.70–0.76). Limits: preprocessing (QN target, SVs) fitted with the cohort
+    included; the cohort is younger (median 47) and has two regions.
+    Fully external check in BrainSeq phase I (the cohort held out of training; 22 individuals,
+    DLPFC, ages 21–85; job 17007353, `age_trend_replication_brainSeq_pI/`): same sign for 73.5%
+    of the up calls and 75.9% of the down calls (no_trend 57.3%), 94–95% among genes nominally
+    significant there; sets 70–81%. Lower than in phase II because 22 individuals give noisy
+    slopes, not because of disagreement.
+  - **MR sign on held-out outcomes: weak in general, absent for the strict sets.** Label sign
+    of a gene vs the MR estimate (same instrument) on outcomes of groups that did not contribute
+    to its label; 50% expected by chance; locus-level intervals.
+
+    | Genes | Strict | Lenient | FDR-only |
+    |---|---|---|---|
+    | All genes with evidence (519 / 1,450 / 2,120) | 52.5% (50.7–54.2) | 52.9% (51.8–54.1) | 52.9% (51.8–53.9) |
+    | Same, held-out pairs with nominal z | 57.5% | 59.0% | 59.2% |
+    | Genes in the damaging / adaptive sets (114 / 309 / 451) | 49.5% (46.3–52.7) | 52.9% (51.0–54.8) | 52.9% (51.2–54.7) |
+    | Same, held-out groups without UK Biobank (LBD, ALS, EAA) | 49.3% (44.1–54.5) | 52.3% (49.0–55.8) | 52.5% (49.6–55.3) |
+
+    By held-out group (FDR-only pool, all genes): ageing 55.0%, intelligence 59.7%, stroke
+    56.3%, ALS 54.2%, brain MRI 52.2%, EAA 51.8%, LBD 50.8%, decline 50.3%, AD 47.9%, PD 45.7%.
+    So the sign carries a little general information for ageing / intelligence / stroke (where
+    UK Biobank overlap may contribute), none for AD or PD (below 50%), and the 114 strict set
+    genes show no consistency at all: their labels rest on one outcome each (101 of 114) and do
+    not generalise. The damaging / adaptive label of a strict gene is therefore specific to the
+    outcome that supported it, not a general "worse ageing" direction.
+- [x] **Clocks per outcome family (2026-12-23; `scripts/family_clocks/`, README there;
+  `results/family_clocks/family_summary.txt`; roots `results/mr/full/clock_test_v6_fam_<family>/`).**
+  Why: the pooled sign does not generalise. Genes with evidence in two families (FDR-only, 102
+  genes) have the same class in 51 and the opposite in 51; only ageing–cognition (34 of 45) and
+  AD–PD (8 of 8) agree; the strict pooled set is 96% single-family genes. Families
+  (`families.tsv`): `ageing` (general ageing traits; kept for comparability with Ying 2024, not
+  brain-specific: user, 2026-12-23), `cognition` (intelligence, cognitive decline), `brain`
+  (BIG40 traits + MRI brain age gap, which stays here: user). Brain and cognition are the
+  brain-relevant families. All jobs completed (06b 17008265 / 17008325 / 17008338).
+
+  Accuracy in held-out controls (genes at fold 0, MAE in years; full clock 4.85):
+
+  | Set | Pooled | Ageing | Cognition | Brain |
+  |---|---|---|---|---|
+  | Strict damaging | 62, 8.30 | 29, 8.67 | 10, 9.78 | 13, 10.16 |
+  | Strict adaptive | 52, 8.16 | 15, 9.43 | 12, 9.55 | 17, 9.59 |
+  | FDR-only damaging | 228, 6.98 | 121, 7.33 | 103, 8.23 | 48, 8.79 |
+  | FDR-only adaptive | 223, 6.99 | 93, 7.53 | 113, 7.62 | 61, 8.33 |
+
+  Phenotypes (per SD of gap; nominal p; many tests):
+  - No family gives a protective adaptive clock: every single-clock association with worse
+    cognition or higher Braak is ≥ 1 or not significant.
+  - Cognition given pathology, damaging − adaptive: the pooled-strict ROSMAP signal comes from
+    the **general-ageing** family (strict: OR 1.49, p 9e-4; MMSE −1.9 points, p 5e-5; MSBB same
+    direction, 1.41, p 0.14); not in its FDR-only sets (1.15, p 0.24). The brain and cognition
+    families show no difference (ROSMAP strict 0.96 / 0.85; FDR-only 1.19 / 1.02).
+  - Braak at the same age, damaging − adaptive: cognition family, strict: damaging tracks Braak
+    more in all three cohorts (ROSMAP 1.30, p 0.03; MSBB 1.81, p 0.02; Mayo 1.78, p 0.02), but
+    its FDR-only sets go the other way (Mayo 0.53, p 0.01; MSBB 0.61). Brain family: adaptive
+    tracks Braak more in ROSMAP strict (0.70, p 0.003) and Mayo FDR-only (0.51, p 0.003), the
+    opposite in MSBB FDR-only (1.55, p 0.04). Directions are not consistent between pools.
+  - Reading: the strict family clocks rest on 10–29 genes and are imprecise; differences that
+    flip between the strict and FDR-only sets of one family are not robust. A random-gene null
+    is needed before interpreting any of them.
+- [ ] **Interventions (LINCS; user, 2026-12-23):** do lifespan-extending / rejuvenating
+  perturbations reverse the damaging age changes and not the adaptive ones? (LINCS extension,
+  item 7 of "Next: aim 5".)
+- [ ] **Within controls:** association of the damaging and adaptive gaps with pathology burden in
+  individuals without a dementia diagnosis (less reverse effect of advanced disease).
+- [ ] **Label-shuffle test (is the split arbitrary?).** Same supported genes, damaging / adaptive
+  labels shuffled **by locus** (shared signals move together; `locus_tiers.tsv`). Two-sided and
+  non-directional: do the two clocks differ in their disease associations more than random splits?
+  - Per stratum: same model for every clock (gap ~ diagnosis + sex + batch + RIN + (1 |
+    individual)), standardised case effect; the shuffles give the null of that stratum, so
+    effects of different strata are on one scale.
+  - One summary fixed in advance (proposal: squared difference between the two clocks' effects,
+    averaged over the primary strata), computed in the same way for every shuffle: the empirical
+    null of the summary accounts for strata sharing individuals and genes.
+  - Proposed primary strata (to confirm before running): AD only, within cohort (ROSMAP frontal
+    cortex, MSBB regions, Mayo temporal cortex); second primary: trend of the gap with Braak stage
+    among cases. Everything else secondary, with FDR.
+  - Strict and FDR-only sets; with and without the masked regions / tier C.
+- [x] **Random-gene null, strict sets (2026-12-23; `scripts/random_gene_null/`, README there;
+  `results/random_gene_null/null_summary.txt`; jobs 17017351–17017353).** 200 random pairs of
+  pseudo-damaging / pseudo-adaptive sets per target (pooled strict and the three family strict
+  sets), drawn from instrumented up / down genes without any FDR hit and matched gene by gene on
+  the number of CV folds called and the direction (same size, up / down mix and stability across
+  folds as the real sets); clocks fitted as 06b (real sets refitted with the same code differ
+  from the 06b clocks by < 2e-6 y); gaps and phenotype models with the scripts used for the
+  real clocks.
+  - **Nothing is outside the null.** Single clocks: random age-trending genes associate with
+    cognition and with Braak as strongly as the MR-supported sets (real values inside the null,
+    most of them below its mean), and are as accurate (e.g. pooled strict damaging MAE 8.30 vs
+    null 8.24 ± 0.27).
+  - Damaging − adaptive (log odds per SD; real vs null mean ± SD; two-sided empirical p):
+
+    | Target, analysis | Real | Null | z | p |
+    |---|---|---|---|---|
+    | Pooled strict, ROSMAP diagnosis given pathology | 0.27 | 0.02 ± 0.19 | 1.30 | 0.21 |
+    | Pooled strict, ROSMAP MMSE (points) | −1.77 | −0.14 ± 0.87 | −1.87 | 0.07 |
+    | Ageing strict, ROSMAP diagnosis | 0.40 | 0.02 ± 0.22 | 1.75 | 0.09 |
+    | Ageing strict, ROSMAP MMSE | −1.89 | −0.19 ± 0.97 | −1.76 | 0.09 |
+    | Cognition strict, Braak: ROSMAP / MSBB / Mayo | 0.26 / 0.59 / 0.58 | −0.01 ± 0.20 / −0.08 ± 0.59 / −0.03 ± 0.45 | 1.36 / 1.14 / 1.34 | 0.21 / 0.27 / 0.18 |
+    | Brain strict, ROSMAP Braak | −0.35 | −0.04 ± 0.19 | −1.66 | 0.10 |
+
+  - The spread of the difference between two random sets (SD 0.19–0.22 log odds in ROSMAP) is
+    about 1.5 times the model-based standard error, so the nominal p values (0.04 to 9e-4)
+    overstated the evidence. The directions seen before are kept (general-ageing and pooled:
+    damaging > adaptive for cognition; cognition family: damaging > adaptive for Braak in three
+    cohorts), but none is significant against the null (best: ageing strict, one-sided 0.045).
+  - **Combined test across cohorts** (`05_combined_test.R`, `null_combined_summary.txt`): one
+    estimate over cohorts (inverse null-variance weights), computed alike for the real sets and
+    every replicate. Braak (ROSMAP + MSBB + Mayo), damaging − adaptive: cognition strict 0.34 vs
+    null −0.02 ± 0.22 (z 1.67, one-sided p 0.04, two-sided 0.08); brain strict −0.34 (z −1.30,
+    p 0.16); ageing 0.17 (p 0.73); pooled 0.05 (p 0.96). Cognition given pathology (ROSMAP +
+    MSBB): ageing strict 0.38 vs 0.05 ± 0.21 (z 1.62, p 0.13); pooled 0.23 (p 0.27). Combining
+    barely helps because the cohorts' estimates are correlated across replicates (the same
+    gene sets are used in every cohort), so agreement between cohorts is not independent
+    confirmation: most of the null variance comes from which genes are in the set.
+  - Conclusion: with the strict sets, no evidence that the MR-supported genes, or the damaging /
+    adaptive split, carry phenotype signal beyond random age-trending genes of the same size.
+    Not tested: the weighted FDR-only (`ying`) sets, a combined test across cohorts, label
+    shuffles within the supported genes.
+- [x] **Pre-specified test: Ying-weighted sets against the random null (written 2026-12-23,
+  before running; user decisions of that day). Result below: the hypothesis is not supported.**
+  - Hypothesis (one-sided): the damaging gap tracks the phenotype more than the adaptive gap.
+  - Tests: (1) Braak stage at the same age, non-controls, ROSMAP + MSBB + Mayo combined;
+    (2) cognition given Braak + CERAD, ROSMAP final diagnosis + MSBB CDR combined. Statistic:
+    damaging − adaptive (joint model), combined over cohorts with inverse null-variance weights.
+  - Sets: **primary = cognition family, Ying-weighted** (all FDR < 0.05 genes of the family,
+    elastic-net penalty factor from the causality score |z| × PP.H4: w ∝ (max c + min c − c)^τ).
+    Second set: brain structure + cognition merged (`braincog`), same weighting.
+  - τ (Ying's rule, tuned inside every replicate so that the null includes the selection): grid
+    0, 0.1, 0.3, 0.5, 1, 2; admissible τ = held-out MAE of the damaging and of the adaptive clock
+    at most 5% above their MAE at τ = 0; statistic = the largest standardised difference
+    (z against the null of that τ) over the admissible τ. Random sets inherit the scores of the
+    real genes they are matched to.
+  - Null: 400 random pairs per set (as in `scripts/random_gene_null/`). Decision: one-sided
+    empirical p < 0.025 on either test of the primary set (Bonferroni over its two tests);
+    counting the second set as well, p < 0.0125 (four tests). Everything else is secondary.
+  - Known before running: the cognition strict set gave Braak one-sided p 0.04 and cognition
+    p 0.70 (exploratory, selected among 8); the weighted cognition set at τ = 0.3 gave nominal
+    Braak differences of 1.02 / 0.61 / 0.53 (ROSMAP / MSBB / Mayo), i.e. against the hypothesis
+    in two cohorts.
+  - **Result (2026-12-23; `results/random_gene_null_weighted/null_combined_summary.txt`; jobs
+    17019211–17019213; command in `scripts/random_gene_null/README.md`).** Real weighted clocks
+    refitted with the null code match the 06b clocks (< 1e-6 y). One-sided empirical p of the
+    best admissible τ (400 random pairs; τ = 2 not admissible, it costs more than 5% accuracy):
+
+    | Set | Braak (3 cohorts) | Cognition given pathology (2 cohorts) |
+    |---|---|---|
+    | Cognition, weighted (primary) | z −0.61, p 0.72 | z −0.31, p 0.64 |
+    | Brain + cognition, weighted | z −0.79, p 0.81 | z 0.05, p 0.53 |
+
+    Neither primary test is near 0.025; the differences are slightly on the adaptive side.
+    τ between 0 and 1 changes the combined difference by less than 0.01 (the weights are mild
+    for these scores), so the weighting does not matter here. Single clocks: inside the null
+    (e.g. cognition damaging MAE 8.24 vs 7.89 ± 0.30 for random sets; adaptive 7.62 vs 7.85).
+  - **Conclusion of the validation so far:** with these data there is no evidence that the
+    damaging / adaptive split carries phenotype signal: strict sets inside the random-gene null
+    (best one-sided 0.04, selected among 8), weighted sets pre-specified and negative. What is
+    solid: the age trends replicate; the MR sign is outcome-specific. Open: interventions
+    (LINCS), genetically predicted scores (phase 3), label per outcome family for gene-level
+    work.
+- [ ] **Case vs control in tissue: descriptive only** (per stratum), not a validation of the classes.
+- [ ] **Gene sets without AD / PD / LBD outcomes** for every test against those diseases (circularity).
+- [ ] **Genetically predicted damaging / adaptive scores** (phase 3): the cleanest test, same
+  direction as the MR, cannot be a consequence of disease.
+- [ ] Gene-set evidence: independent-evidence lookup for tier B / C genes (rare-variant burden,
+  brain / CSF pQTL MR, Open Targets locus-to-gene), tier-A-only versions of the analyses,
+  gene-level multiple-testing correction across the 286 exposure × outcome families.
+- Power caveat: the strict clocks (62 / 52 genes) have an 8-year error, so a null result would
+  not show that the split is meaningless; the FDR-only sets (228 / 223) are better placed.
 
 ### Next: clock / GWAS phenotype
 1. [ ] REGENIE phenotype / covariate files per cohort (`gap_blup`, INT within cohort, n_regions,

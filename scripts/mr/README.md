@@ -232,6 +232,7 @@ micromamba activate mr      # or conda r-4.3.1: data.table + argparser are enoug
 # Defaults: clock v6 (results/clock_cv_v6, results/age_trend/clock_v6), outputs in results/mr/full/clock_test_v6.
 # The first run (2026-12-20, clock v5) is in results/mr/full/clock_test.
 Rscript scripts/mr/06a_feature_sets.R                       # feature files per fold, seconds
+Rscript scripts/mr/06d_locus_tiers.R                        # locus / tier annotation (env mr: plink)
 mkdir -p logs/mr/clock_test
 j=$(sbatch --parsable --array=0-53 scripts/mr/06b_test_clocks.sh)    # 9 sets x 6 folds, ~10 min
 sbatch --dependency=afterany:$j -c 1 --mem=16G -t 30 -o logs/mr/clock_test/summary_%j.out \
@@ -250,6 +251,25 @@ sbatch --dependency=afterany:$j -c 1 --mem=16G -t 30 -o logs/mr/clock_test/summa
 - `06b_test_clocks.sh`: `scripts/clock_cv/02_run_fold.R` with clock v6's folds, preprocessing and
   counts cache, and `--features` (the elastic net sees only the feature set's genes) →
   `results/mr/full/clock_test_v6/<pool>_<class>/rep1/fold<k>/`.
+- `06a_feature_sets.R` also writes `features/gene_table.tsv` (one row per pool × fold × gene: class, trend, MR
+  sign, position, lead instrument SNPs, outcomes by MR sign). `--mask_regions chr:from-to,...` leaves out genes
+  whose position or lead SNPs lie in the regions (sensitivity analysis).
+- `06d_locus_tiers.R` (env `mr`: needs plink; seconds): locus and confidence-tier annotation of the sets, nothing
+  is filtered. Loci = supported genes < 1 Mb apart; two genes share a signal if their lead SNPs have r² ≥ 0.2 in
+  1000G EUR. Tier A = only supported gene of its locus or a signal distinct from the others; B = shares its signal
+  with genes of the same class; C = shares it with a gene of the other class, or lies in MHC / 17q21.31 / APOE.
+  Output `features/locus_tiers.tsv`, `features/locus_tiers_summary.txt` (default fold 0; `--folds 0,1,...`).
+- Sensitivity run with the long-range LD regions masked (2026-12-22), in `results/mr/full/clock_test_v6_masked/`:
+  ```bash
+  M=results/mr/full/clock_test_v6_masked
+  Rscript scripts/mr/06a_feature_sets.R --out $M/features \
+          --mask_regions 6:25000000-34000000,17:45000000-47000000,19:43600000-45100000   # MHC, 17q21.31, APOE
+  Rscript scripts/mr/06d_locus_tiers.R --features $M/features
+  export FEAT_DIR=$M/features OUT_BASE=$M
+  j=$(sbatch --parsable --array=0-53 scripts/mr/06b_test_clocks.sh)
+  sbatch --dependency=afterany:$j -c 1 --mem=16G -t 30 -o logs/mr/clock_test/summary_%j.out \
+         --wrap "bash -lc 'conda activate r-4.3.1; Rscript scripts/mr/06c_test_clocks_summary.R --dir $M'"
+  ```
 - `06c_test_clocks_summary.R`: genes offered / kept, selected alpha, out-of-fold MAE and r in
   held-out controls (folds 1-5), next to the full clock (controls aged 20 or more) → `results/mr/full/clock_test_v6/summary.txt`.
 
@@ -285,3 +305,4 @@ sbatch --dependency=afterany:$j -c 1 --mem=16G -t 30 -o logs/mr/clock_test/summa
 | `06a_feature_sets.R` | test clocks: damaging / adaptive / causal feature sets per CV fold |
 | `06b_test_clocks.sh` | test clocks: one clock fold per task (`02_run_fold.R --features`) |
 | `06c_test_clocks_summary.R` | test clocks: genes kept and out-of-fold accuracy per set |
+| `06d_locus_tiers.R` | gene sets: loci, shared / distinct eQTL signals (LD of lead SNPs), confidence tiers A / B / C |
