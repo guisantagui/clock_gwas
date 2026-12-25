@@ -33,6 +33,7 @@ bk=results/metadata_backup_$(date +%F)_$tag
 stage=$bk/staged
 mkdir -p "$stage" logs
 cp -p scripts/parse_counts/parse_counts.R "$bk/parse_counts_as_run.R"
+cp -p "$cur"/geneInfo_*.tsv "$stage"/     # cached gene annotation (parse_counts.R queries biomaRt if they are missing; no network on the nodes)
 echo "== parse_counts.R -> $stage: $(date)"
 PARSE_COUNTS_OUT="$stage" Rscript scripts/parse_counts/parse_counts.R
 echo "== compare: $(date)"
@@ -44,7 +45,7 @@ if [[ ${INSTALL:-0} == 1 ]]; then
                 cp -p "$cur/$f" "$bk/$f"; cp "$stage/$f" "$cur/$f"
         done
         if [[ $m_old != "$m_new" ]]; then cp "$stage/counts_merged.csv" "$cur/counts_merged.csv"; echo "counts_merged.csv replaced"; fi
-        rm -f "$stage/counts_merged.csv"
+        rm -f "$stage/counts_merged.csv" "$stage"/geneInfo_*.tsv
         echo "== installed; previous metadata in $bk: $(date)"
 else
         echo "== staged only (INSTALL=1 to install): $(date)"

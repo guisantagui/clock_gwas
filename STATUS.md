@@ -553,7 +553,7 @@ How the two classes arise within a locus:
    strict 8.30 / 8.16 y, FDR-only 6.98 / 6.99 y, full clock 4.85 y); gene sets built without a
    disease's own GWAS when testing against that disease.
 
-#### To do: validation of the damaging / adaptive classes (discussed 2026-12-22; run 2026-12-22 / 23, report `reports/2026-12-23_validation_damaging_adaptive_classes.md`)
+#### To do: validation of the damaging / adaptive classes (discussed 2026-12-22; run 2026-12-22 / 23, report `reports/2026-12-23_validation_damaging_adaptive_classes.md`; causal clocks, stricter background and LINCS drug tests 2026-12-23 to 25, report `reports/2026-12-25_cognition_braak_lincs_drug_tests.md`)
 Background (user, 2026-12-22). The label combines the MR sign (effect of a lifelong, genetically
 set expression level on outcome risk) with the age trend in healthy adults. Expression in
 diseased tissue is a third thing, mostly a consequence of disease (cell loss, reactive glia,
@@ -775,6 +775,36 @@ and age; this is a limitation to state (shared with Ying 2024), not testable wit
     17029241, NPC, files `*_bgfdr03`): null SD unchanged (median 0.079 both), statins p 0.020 /
     0.015, HDAC 0.52, PI3K / Akt / mTOR 0.19. The spread does not come from sub-threshold MR
     genes in the background.
+  - **Drug Repurposing Hub classes (user, 2026-12-25; plan written before any class result;
+    `scripts/lincs/08_hub_classes.R`, rules in `hub_class_rules.tsv`, launcher `run_hub.sh`).**
+    Hub release 2020-03-24 in `data/lincs/repurposing_hub/`; matched to LINCS by Broad compound
+    ID, InChIKey or name (1,003 of the 2,429 NPC compounds; 737 of 2,511 in NEU). Primary
+    classes by clinical indication, expected damaging − adaptive lower than the other
+    compounds: neurodegeneration (Alzheimer, senile dementia, Parkinson, multiple sclerosis,
+    ALS, Huntington), antihypertensives, antidiabetics, lipid lowering (the last three: drugs
+    for mid-life risk factors of dementia). Negative controls: infectious disease,
+    gastroenterology, dermatology areas. Descriptive: dementia and Parkinson alone, Hub
+    statins, the neurology / psychiatry area, depression, schizophrenia. Both the Wilcoxon test
+    (step 5) and the random gene-set reference (step 7, the 400 pairs already fitted). 4 classes
+    × 3 pools: Bonferroni 0.0042 is below the smallest empirical p of 400 replicates (0.005),
+    so a class counts only at p = 0.005 (more extreme than every random pair) in the expected
+    direction, in NPC. Caveats known beforehand: the neurodegeneration drugs are symptomatic
+    (synaptic targets, progenitor cells); lipid lowering overlaps the statin lead (same
+    compounds), so it is not an independent test of it.
+    **Result (2026-12-25, job 17061861): no primary class passes, and none goes in the expected
+    direction beyond chance.** NPC, damaging − adaptive AUC (strict / lenient / FDR-only) and
+    two-sided p against the random pairs: neurodegeneration (20 compounds) 0.62 / 0.64 / 0.70,
+    p 0.12 / 0.11 / 0.02, the opposite of expected; antihypertensives (39) 0.53 / 0.63 / 0.65,
+    p 0.59 / 0.06 / 0.04, opposite; antidiabetics (10) 0.56 / 0.48 / 0.50, p ≥ 0.43; lipid
+    lowering (9: 5 statins + 4 fibrates) 0.39 / 0.51 / 0.45, p ≥ 0.23. Negative controls are
+    shifted the same way as the first two (gastroenterology 0.58 / 0.66 / 0.65, p 0.025 lenient;
+    infectious 0.62 lenient), and so are depression and the whole neurology / psychiatry area:
+    in the lenient and FDR-only pools nearly every Hub class sits above 0.5, i.e. clinically
+    annotated drugs as a group differ from the unannotated tool compounds they are compared
+    with, whatever their indication. Hub statins are the same 7 compounds as the LINCS
+    HMGCR class (0.22 / 0.24, p 0.025 / 0.040): no new evidence. NEU (all wells): nothing (all
+    p ≥ 0.22). Files `*_hub` in the two limma folders; match table
+    `data/lincs/repurposing_hub/hub_lincs_match.tsv`.
   - To do: random age-trending sets scored in the same way (reference for damaging vs
     adaptive); check the structure matches (estradiol matched to 17-alpha-estradiol by skeleton);
     Drug Repurposing Hub indications (cognition, neurodegeneration); shRNA in NPC; dose
@@ -899,17 +929,43 @@ and age; this is a limitation to state (shared with Ying 2024), not testable wit
     0.51–0.53; Braak lenient 0.22 (z 0.81), strict 0.88, FDR-only 0.44–0.46. None near 0.008.
     Random age-trending sets of the same size associate with cognition and Braak about as much
     (lenient: real 0.42 vs null mean 0.35 log odds per SD). `null_combined_summary.txt`.
+  - **Same null with a background further from any MR signal (user, 2026-12-25;
+    `BG_MIN_FDR=0.3`, jobs 17061040–42, `results/random_gene_null_bgfdr03/`; command in
+    `scripts/random_gene_null/README.md`).** Question: do background genes that are related to
+    the phenotypes but miss FDR 0.05 widen the null and dilute the result? No. 400 replicates,
+    none failed, real sets reproduce the 06b clocks (< 1e-6 y). One-sided p, default background
+    → smallest FDR ≥ 0.3. Damaging − adaptive, cognition: strict 0.14 → 0.16 (z 1.08 → 1.00),
+    FDR-only τ 0.3 0.21 → 0.19, lenient 0.59 → 0.55; Braak: strict 0.53 → 0.52, FDR-only 0.90 →
+    0.93, lenient 0.85 → 0.85. Causal clocks, cognition: lenient 0.15 → 0.21, strict 0.65 →
+    0.70, FDR-only 0.51 → 0.76; Braak: lenient 0.22 → 0.34, strict 0.88 → 0.91, FDR-only 0.44 →
+    0.67. Null SD of the difference 0.15–0.21 in both; the random clocks from the stricter
+    background are slightly more accurate (MAE lower by 0.05–0.15 y) and associate slightly
+    more with the phenotypes (null means higher by 0.01–0.03), so the single-clock results get
+    a little weaker, not stronger.
 - [ ] **TBI (Allen Aging, Dementia and TBI study) as a third cohort for cognition at the same
-  pathology (user, 2026-12-24).** 51 individuals / 186 samples already in the merged data, with
-  Braak but no dementia status. Public donor table downloaded to
-  `data/metadata/TBI/DonorInformation.csv`; `scripts/parse_counts/parse_counts.R` now adds
-  `dementia` (21 demented / 30 not), DSM-IV and NINCDS-ADRDA diagnoses, NIA-Reagan,
-  `cerad_score`, `ever_tbi_w_loc`, `education_years`, and fills `CERAD` for TBI from the plaque
-  score (approximation). Block tested on the existing metadata files (other cohorts unchanged);
-  **the merged metadata has not been regenerated yet.** Not an outside replication (the samples
-  are in the age-trend calls and the clock). Found on the way: none of the 51 donors had a TBI
-  (`ever_tbi_w_loc` = N for all), but `diagnosis` says "traumatic brain injury" for the 43
-  non-controls (`parse_counts.R`: everything that is not `Control`); not changed.
+  pathology (user, 2026-12-24 / 25).** Metadata done; the test itself is not run yet.
+  - The 51 individuals / 186 samples in the merged data are the donors without a TBI (51 of the
+    54 such donors of the 107; the 3 missing are aged 100+ with dementia; all 53 donors with a
+    TBI were left out in the brain clock project).
+  - Public donor table in `data/metadata/TBI/DonorInformation.csv` (download command in
+    `parse_counts.R`). `scripts/parse_counts/parse_counts.R` now adds to the sample and
+    individual metadata (NA for the other substudies): `dementia` (21 demented / 30 not),
+    `dsm_iv_clinical_diagnosis`, `nincds_arda_diagnosis`, `nia_reagan`, `cerad_score`,
+    `ever_tbi_w_loc`, `education_years`; fills `CERAD` for TBI from the plaque score
+    (approximation: not adjusted for age or history); and corrects `diagnosis`, which said
+    "traumatic brain injury" for the 43 non-controls: now control 8, no dementia 22, Alzheimer
+    Disease 13 (DSM-IV Alzheimer's type), dementia 8 (individuals).
+  - Regenerated 2026-12-25 (job 17060878, `scripts/parse_counts/run_parse_counts.sh
+    tbi_donor_info`: staging, comparison, then install; previous files and `compare.txt` in
+    `results/metadata_backup_2026-12-25_tbi_donor_info/`). `counts_merged.csv` byte-identical
+    (not replaced, clock cache kept); sample metadata: only TBI `CERAD` / `diagnosis` and the 7
+    new columns; individual metadata: the same, plus `age_sampling` of the 22 BrainSeq phase I
+    individuals now rounded to whole years (the script's rounding of 2026-12-21, already
+    applied to phase II; the clock reads ages from the sample metadata, which did not change)
+    and 27 NABEC row names (not used). `diagn_4BrainClck` unchanged, so **no retraining**:
+    clock v6, folds, gaps, age trends and MR are unaffected. The `_not_train` block of
+    `parse_counts.R` now runs only if `used_in_clock_training` exists.
+  - Not an outside replication (the samples are in the age-trend calls and the clock).
 - [ ] **Case vs control in tissue: descriptive only** (per stratum), not a validation of the classes.
 - [ ] **Gene sets without AD / PD / LBD outcomes** for every test against those diseases (circularity).
 - [ ] **Genetically predicted damaging / adaptive scores** (phase 3): the cleanest test, same

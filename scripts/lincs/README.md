@@ -49,6 +49,7 @@ About 64 GB and under an hour per cell type. Output in `results/lincs/drugs/<cel
 | 4. DrugAge | `04_drugage_enrichment.R` | `limma_name_<qc>/drugage_enrichment[_rodents].tsv`, `drugage_matched[_rodents].tsv` |
 | 5. Mechanism classes | `05_moa_enrichment.R` (classes in `moa_classes.tsv`) | `limma_name_<qc>/moa_enrichment.tsv`, `moa_members.tsv`, `moa_summary.txt` |
 | 6–7. Random gene-set reference | `run_random_sets.sh` (`06_random_set_clocks.R`, `07_random_set_lincs.R`; SLURM, ~5 min) | `results/lincs/random_sets/` (coefficients, fits, check), `limma_name_<qc>/random_null_summary.txt`, `random_null_moa.tsv`, `random_null_moa_replicates.tsv.gz`, `random_null_check.tsv` |
+| 8. Repurposing Hub classes | `run_hub.sh` (`08_hub_classes.R`, then 05 and 07 with `--classes scripts/lincs/hub_classes.tsv --tag hub`; SLURM, ~2 min) | `scripts/lincs/hub_classes.tsv`, `data/lincs/repurposing_hub/hub_lincs_match.tsv`, `limma_name_<qc>/moa_*_hub.*`, `random_null_*_hub.*` |
 
 ## Method
 
@@ -119,6 +120,35 @@ SKIP_FIT=1 LIMMA=results/lincs/drugs/NEU/limma_name_pass sbatch scripts/lincs/ru
 Result 2026-12-24: none of the six named tests passes (p < 0.0083). Statins in NPC are nominal (p 0.025 /
 0.040); the HDAC contrast is inside the random range; PI3K / Akt / mTOR inhibitors lower random
 age-trending sets as well.
+
+### Drug Repurposing Hub classes (step 8)
+
+Clinical annotation of the compounds (indication, disease area, phase, mechanism) from the Broad Drug
+Repurposing Hub, release 2020-03-24 (Corsello 2017; non-commercial use). Download once, from the project root:
+
+```bash
+mkdir -p data/lincs/repurposing_hub && cd data/lincs/repurposing_hub
+for f in repurposing_drugs_20200324.txt repurposing_samples_20200324.txt; do
+    curl -L -o $f https://s3.amazonaws.com/data.clue.io/repurposing/downloads/$f
+done
+```
+
+`08_hub_classes.R` matches Hub drugs to LINCS compounds (same Broad compound ID, InChIKey or name: 1,003 of
+the 2,429 NPC compounds) and writes the classes of `hub_class_rules.tsv` (class, role, expected, Hub field,
+regular expression; written 2026-12-25 before any class result) as `hub_classes.tsv`, in the format of
+`moa_classes.tsv` with explicit compound lists. Steps 5 and 7 then run on that file with `--tag hub`, so
+their outputs get `_hub` in the name and the mechanism-class outputs are kept. Step 7 reuses the random
+clocks of step 6. To change or add a class, edit `hub_class_rules.tsv` and rerun:
+
+```bash
+sbatch scripts/lincs/run_hub.sh
+```
+
+Primary classes: neurodegeneration, antihypertensives, antidiabetics, lipid lowering (expected lower
+damaging − adaptive); negative controls: infectious disease, gastroenterology, dermatology areas.
+Result 2026-12-25: no primary class passes; neurodegeneration and antihypertensive drugs are shifted the
+other way, and so are the negative controls (annotated drugs as a group differ from the unannotated
+compounds they are compared with). Details in `STATUS.md`.
 
 ## Gene coverage (checked 2026-12-23)
 

@@ -165,6 +165,9 @@ named <- rbind(data.table(class = "hdac", target = "pooled_ying", term = "damagi
                data.table(class = "igf_pi3k_akt_mtor", target = "pooled_strict", term = "damaging"))
 fmt <- function(x) as.data.frame(x[, .(class, role, n_class, target = sub("pooled_", "", target), term, real = round(real, 3), null_mean = round(null_mean, 3),
                                          null_sd = round(null_sd, 3), null_95 = sprintf("%.2f to %.2f", null_lo, null_hi), z = round(z, 2), p_two = signif(p_two, 2))])
-cat("\n===== Tests named in advance (threshold p_two < 0.0083) =====\n"); print(fmt(merge(named, out, by = c("class", "target", "term"), sort = FALSE)), row.names = FALSE)
+nm <- merge(named, out, by = c("class", "target", "term"), sort = FALSE)
+if (nrow(nm)) { cat("\n===== Tests named in advance (threshold p_two < 0.0083) =====\n"); print(fmt(nm), row.names = FALSE)
+} else {       # another class file (e.g. the Repurposing Hub classes): the primary classes, damaging - adaptive
+        cat("\n===== Primary classes, damaging - adaptive =====\n"); print(fmt(out[role == "primary" & term == "damaging - adaptive"]), row.names = FALSE) }
 for (tm in names(M)) { cat(sprintf("\n===== all classes: %s =====\n", tm)); print(fmt(out[term == tm]), row.names = FALSE) }
 sink()

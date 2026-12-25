@@ -38,9 +38,27 @@ TARGETS=scripts/random_gene_null/targets_causal.tsv CLEAN=1 NTASK=80 \
     bash scripts/random_gene_null/run_random_null.sh
 ```
 
+The same three pooled sets with a background further from any MR signal (`BG_MIN_FDR=0.3`, see
+"Background" below; run of 2026-12-25, jobs in `results/random_gene_null_bgfdr03/jobs.txt`):
+
+```bash
+OUT=results/random_gene_null_bgfdr03 N=400 TAUS=0,0.3 BG_MIN_FDR=0.3 \
+CLASSES=damaging,adaptive,causal MEM=200G CLEAN=1 NTASK=80 \
+TARGETS=scripts/random_gene_null/targets_causal.tsv \
+    bash scripts/random_gene_null/run_random_null.sh
+```
+
+It only differs from the causal-clock command in `OUT`, `BG_MIN_FDR` and `MEM`, so the two
+summaries can be compared line by line (`null_combined_summary.txt` of each folder).
+Result: the stricter background does not change the conclusions (damaging − adaptive on
+cognition, strict sets: one-sided p 0.14 with the default background, 0.16 with 0.3; details in
+`STATUS.md`).
+
 Other options: `TAUS` (τ grid, default `0,0.1,0.3,0.5,1,2`), `CLASSES` (clocks per replicate),
 `NTASK` (array tasks of step 3), `CLEAN=1` (delete a replicate's predictions and gaps once its
-phenotype tables exist).
+phenotype tables exist), `BG_MIN_FDR` (default 0.05; passed to `01_random_sets.R --bg_min_fdr`),
+`MEM` (memory of each step 2 task, default 96G; with the three pooled sets and the causal clock,
+fold 2 needs 200G).
 
 | Step | Script | Where | Output |
 |---|---|---|---|
@@ -69,6 +87,15 @@ each CV fold's up / down calls. The null mirrors that:
 
 - Background: genes tested in the MR (instrumented; cerebellum eQTL sets and non-classification
   outcomes left out) without any FDR < 0.05 pair, i.e. age-trending genes without MR support.
+  `--bg_min_fdr` (launcher: `BG_MIN_FDR`) sets the cut: a gene is in the background if its
+  smallest FDR over all its exposure × outcome pairs is at least this value. The default 0.05
+  is the definition above. A larger value keeps only genes further from any MR signal, to check
+  that the null is not widened by background genes that are related to the phenotypes but miss
+  the threshold. Numbers (2026-12-24): 13,129 instrumented genes, 4,539 of them age-trending,
+  801 with a pair at FDR < 0.05, 3,738 in the default background. A gene has a median of 22
+  pairs, so its smallest FDR is rarely close to 1 (median 0.29; 642 genes at ≥ 0.5, 5 at ≥ 0.8):
+  0.3 is used (about half of the background), and values above about 0.5 leave too few genes
+  to match the larger sets (01 stops with "Background too small").
 - Each replicate draws a pseudo-damaging and a disjoint pseudo-adaptive gene list, matched gene by
   gene to the real lists on (a) the number of CV folds in which the gene is called up / down and
   (b) its direction. The set of a fold is the drawn list intersected with that fold's calls.

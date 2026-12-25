@@ -40,7 +40,10 @@
 #    inhibitors) classes are descriptive.                                      #
 #                                                                              #
 # Output (<limma dir>/): moa_enrichment.tsv (all classes x clocks),            #
-#   moa_members.tsv (class membership), moa_summary.txt (damaging - adaptive). #
+#   moa_members.tsv (class membership), moa_summary.txt (damaging - adaptive); #
+#   with _<tag> before the extension if --tag (other class files, e.g. the     #
+#   Repurposing Hub classes of step 8: --classes scripts/lincs/hub_classes.tsv #
+#   --tag hub).                                                                #
 #   Rscript scripts/lincs/05_moa_enrichment.R --limma results/lincs/drugs/NPC/limma_name_pass
 # (env r-4.3.1: data.table, argparser)                                         #
 ################################################################################
@@ -55,7 +58,9 @@ p <- add_argument(p, "--compoundinfo", help = "LINCS compoundinfo_beta.txt (cmap
                   default = "/home/users/gsantamaria/projects/metabognn_dev/data/LINCS/compoundinfo_beta.txt")
 p <- add_argument(p, "--stat", help = "Statistic compared: delta_sd (default) or t.", default = "delta_sd")
 p <- add_argument(p, "--min_n", help = "Minimum number of class compounds to test.", default = 3)
+p <- add_argument(p, "--tag", help = "Suffix of the output files (for another class file, e.g. hub).", default = "")
 a <- parse_args(p)
+of <- function(f) file.path(a$limma, if (nzchar(a$tag)) sub("(\\.tsv|\\.txt)$", paste0("_", a$tag, "\\1"), f) else f)   # output file name
 
 res <- fread(file.path(a$limma, "results.tsv"))
 cmp <- unique(res$perturbation)
@@ -81,7 +86,7 @@ mem <- merge(mem, ci[, .(moa = paste(sort(unique(moa[moa != ""])), collapse = "|
                      by = .(perturbation = cmap_name)], by = "perturbation", all.x = TRUE)
 mem <- merge(mem, unique(res[, .(perturbation, n_pert)]), by = "perturbation")
 setcolorder(mem, c("class", "role", "perturbation"))
-fwrite(mem[order(match(class, cl$class), perturbation)], file.path(a$limma, "moa_members.tsv"), sep = "\t")
+fwrite(mem[order(match(class, cl$class), perturbation)], of("moa_members.tsv"), sep = "\t")
 
 auc_test <- function(x, lab) {
         ok <- !is.na(x); x <- x[ok]; lab <- lab[ok]
@@ -105,9 +110,9 @@ out[, contrast := grepl("damaging - adaptive", clock)]
 n_prim <- out[role == "primary" & contrast == TRUE, .N]
 out[, direction_ok := fifelse(expected == "down", auc < 0.5, fifelse(expected == "up", auc > 0.5, NA))]
 out[, p_bonf_primary := fifelse(role == "primary" & contrast, pmin(1, p * n_prim), NA_real_)]
-fwrite(out, file.path(a$limma, "moa_enrichment.tsv"), sep = "\t")
+fwrite(out, of("moa_enrichment.tsv"), sep = "\t")
 
-sink(file.path(a$limma, "moa_summary.txt"), split = TRUE)
+sink(of("moa_summary.txt"), split = TRUE)
 cat(sprintf("Mechanism-of-action classes vs all other compounds (%s; %s; statistic %s)\n", a$limma, format(Sys.time()), a$stat))
 cat(sprintf("%d compounds, %d with a moa label. AUC < 0.5: the class lowers the value more than the other compounds.\n", length(cmp), uniqueN(ci[moa != "", cmap_name])))
 cat(sprintf("Primary threshold: two-sided p < 0.05 / %d = %.4f on damaging - adaptive, in the expected direction.\n\n", n_prim, 0.05 / n_prim))

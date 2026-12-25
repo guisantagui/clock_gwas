@@ -1,0 +1,14 @@
+class	role	expected	field	regex
+hub_neurodegeneration	primary	down	indication	^(Alzheimer's disease|senile dementia|Parkinson's Disease|multiple sclerosis|amyotrophic lateral sclerosis \(ALS\)|Huntington's disease)$
+hub_antihypertensive	primary	down	indication	^hypertension$
+hub_antidiabetic	primary	down	indication	^diabetes mellitus$
+hub_lipid_lowering	primary	down	indication	^(hyperlipidemia|hypercholesterolemia)$
+hub_dementia	sub	down	indication	^(Alzheimer's disease|senile dementia)$
+hub_parkinson	sub	down	indication	^Parkinson's Disease$
+hub_statin	sub	down	moa	^HMGCR inhibitor$
+hub_neuro_psych_area	secondary	none	disease_area	^neurology/psychiatry$
+hub_depression	secondary	none	indication	^depression$
+hub_schizophrenia	secondary	none	indication	^schizophrenia$
+hub_infectious	negative_control	none	disease_area	^infectious disease$
+hub_gastroenterology	negative_control	none	disease_area	^gastroenterology$
+hub_dermatology	negative_control	none	disease_area	^dermatology$
