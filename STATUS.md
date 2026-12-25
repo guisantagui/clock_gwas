@@ -553,7 +553,7 @@ How the two classes arise within a locus:
    strict 8.30 / 8.16 y, FDR-only 6.98 / 6.99 y, full clock 4.85 y); gene sets built without a
    disease's own GWAS when testing against that disease.
 
-#### To do: validation of the damaging / adaptive classes (discussed 2026-12-22; nothing run yet)
+#### To do: validation of the damaging / adaptive classes (discussed 2026-12-22; run 2026-12-22 / 23, report `reports/2026-12-23_validation_damaging_adaptive_classes.md`)
 Background (user, 2026-12-22). The label combines the MR sign (effect of a lifelong, genetically
 set expression level on outcome risk) with the age trend in healthy adults. Expression in
 diseased tissue is a third thing, mostly a consequence of disease (cell loss, reactive glia,
@@ -708,6 +708,77 @@ and age; this is a limitation to state (shared with Ying 2024), not testable wit
 - [ ] **Interventions (LINCS; user, 2026-12-23):** do lifespan-extending / rejuvenating
   perturbations reverse the damaging age changes and not the adaptive ones? (LINCS extension,
   item 7 of "Next: aim 5".)
+  - **Prototype run (2026-12-23; `scripts/lincs/`, README there; `results/lincs/drugs/{NPC,NEU}/`;
+    jobs 17023249 / 17023250).** Neural cell types of the Ma'ayan predicted RNA-seq profiles: NPC
+    (23,886 QC-passing compound wells, 1,395 DMSO) and NEU (10,875 wells, only 1,086 pass QC, run
+    on all wells). Clock score per well = Σ coefficient × log2 expression (not a predicted age);
+    change per compound by limma on the scores (batch blocked), doses and times pooled.
+  - Gene coverage: 96–100% of the set-clock genes are LINCS genes (no refit needed), but only
+    2–3 per strict class and about 10 per FDR-only class are measured landmarks.
+  - DrugAge (significant lifespan increase; matched by name or InChIKey skeleton, keys from
+    PubChem), effect sizes, AUC < 0.5 = positive compounds lower the score more. NPC, all species
+    (101 compounds): nothing (damaging 0.48–0.50, adaptive 0.50–0.52). NPC, rodent-validated (12):
+    damaging 0.38–0.41, adaptive 0.48–0.55, damaging − adaptive 0.37–0.45 (p 0.13–0.55): the
+    hypothesised direction in the three pools, not significant. With the 8 name-matched
+    compounds it was p 0.02–0.04; adding 4 by structure weakened it. NEU: no pattern.
+    NPC by species: worm (67 compounds) and fly (41) nothing (all AUC 0.44–0.57, smallest
+    p 0.09, strict damaging − adaptive in worm).
+  - **Mechanism-of-action classes (plan written 2026-12-24, before any class result;
+    `scripts/lincs/05_moa_enrichment.R`, classes in `scripts/lincs/moa_classes.tsv`).** Classes
+    from the LINCS moa labels as they are (853 of the 2,429 NPC compounds have one). Primary,
+    expected damaging − adaptive lower than the other compounds: IGF / PI3K / Akt / mTOR
+    inhibitors, HDAC inhibitors, PPAR-γ agonists, hand-made geroprotector list (sirtuin
+    activator, senolytics, glucose lowering; no SGLT-2 inhibitor in the data). Primary, expected
+    higher: glucocorticoid agonists. Threshold: two-sided p < 0.05 / 15 = 0.0033 (5 classes × 3
+    pools) in the expected direction. Negative controls: serotonin, histamine, adrenergic
+    receptor antagonists. Descriptive: parts of the primary classes, statins, COX inhibitors.
+    Alzheimer drug classes left out (4 compounds; synaptic targets, progenitor cells).
+    **Result (2026-12-24): negative in NPC.** No primary class passes (smallest p in the
+    expected direction: HDAC FDR-only 0.047, glucocorticoid FDR-only 0.014; HDAC strict goes the
+    wrong way, AUC 0.69, p 0.004). IGF / PI3K / Akt / mTOR (17): AUC 0.41–0.55, p ≥ 0.22, but it
+    lowers the strict damaging score (AUC 0.30, p 0.004) and the full clock (0.34, p 0.02).
+    PPAR-γ (7) and the geroprotector list (14): AUC 0.45–0.54. Negative controls reach p 0.012–
+    0.047 (histamine, adrenergic; lenient and FDR-only), so nominal p values at that level are
+    not specific. Statins (7; descriptive): AUC 0.22–0.35, p 0.011 strict. NEU (all wells, 90%
+    fail QC; secondary): HDAC FDR-only AUC 0.27, p 0.0002 passes the threshold, but strict goes
+    the other way (0.65, p 0.019) and HDAC and PI3K / mTOR inhibitors raise every set clock
+    there; not counted. `moa_summary.txt`, `moa_enrichment.tsv`, `moa_members.tsv`.
+    Leads kept after discussion with the user (post hoc, not passing the threshold): HDAC
+    FDR-only damaging − adaptive below 0.5 in both cell types (NPC 0.37, NEU 0.26; adaptive
+    score up); statins strict and FDR-only 0.22 / 0.24 through a higher adaptive score (NPC
+    only); PI3K / Akt / mTOR lower strict damaging and the full clock in NPC (mTOR alone: full
+    clock 0.21, p 0.008) but raise all scores in NEU. NEU with QC-passing wells only (223
+    compounds, 47 controls; `limma_name_pass`): only HDAC testable (5; FDR-only 0.41, p 0.5).
+  - **Random gene-set reference for the class contrasts (plan written 2026-12-24, before the
+    result; `scripts/lincs/06_random_set_clocks.R`, `07_random_set_lincs.R`,
+    `run_random_sets.sh`).** The 400 random pairs per pool of the causal-clock null, refitted on
+    all samples keeping coefficients, scored in LINCS, same limma and class AUCs. Tests named:
+    HDAC FDR-only damaging − adaptive (NPC, NEU); statins strict and FDR-only damaging −
+    adaptive (NPC); PI3K / Akt / mTOR strict damaging clock (NPC). Two-sided empirical
+    p < 0.05 / 6 = 0.0083; the leads were chosen after seeing the data, so they count only if
+    they pass.
+    **Result (2026-12-24, job 17028445; 400 pairs per pool; replicate 0 reproduces the 06b
+    coefficients and step 3 to 1e-8): none passes.** HDAC FDR-only: NPC real 0.37 vs null 0.50
+    ± 0.16 (p 0.50), NEU 0.27 vs 0.51 ± 0.15 (p 0.095): random splits give HDAC contrasts from
+    0.22 to 0.78, so the HDAC result is not specific. Statins (NPC): strict 0.22 vs 0.50 ± 0.13
+    (p 0.025), FDR-only 0.24 vs 0.50 ± 0.12 (p 0.040), through the adaptive clock (0.76 / 0.72
+    vs null 0.50 / 0.46, p 0.02 / 0.03): nominal, the only lead left, 7 compounds, absent in
+    NEU. PI3K / Akt / mTOR strict damaging 0.30 vs null 0.47 ± 0.12 (p 0.14): random
+    age-trending sets are lowered too (null mean 0.40–0.47; mTOR alone 0.39–0.50), i.e. these
+    inhibitors lower age-trending expression in general in NPC (full clock 0.34; mTOR alone
+    0.21), not the damaging genes in particular; in NEU they raise it (null mean 0.57).
+    `random_null_summary.txt`, `random_null_moa.tsv` in the two limma folders.
+    Background check (user's question, 2026-12-24): 13,129 instrumented genes, 4,539
+    age-trending, 801 with an FDR < 0.05 pair, 3,738 background (median 22 pairs per gene, so
+    the smallest FDR is rarely near 1: median 0.29, only 5 genes ≥ 0.8). Null redrawn from the
+    1,827 used genes with smallest FDR ≥ 0.3 (`01_random_sets.R --bg_min_fdr 0.3`, job
+    17029241, NPC, files `*_bgfdr03`): null SD unchanged (median 0.079 both), statins p 0.020 /
+    0.015, HDAC 0.52, PI3K / Akt / mTOR 0.19. The spread does not come from sub-threshold MR
+    genes in the background.
+  - To do: random age-trending sets scored in the same way (reference for damaging vs
+    adaptive); check the structure matches (estradiol matched to 17-alpha-estradiol by skeleton);
+    Drug Repurposing Hub indications (cognition, neurodegeneration); shRNA in NPC; dose
+    response; why the lenient damaging score rises and the adaptive falls for most compounds.
 - [ ] **Within controls:** association of the damaging and adaptive gaps with pathology burden in
   individuals without a dementia diagnosis (less reverse effect of advanced disease).
 - [ ] **Label-shuffle test (is the split arbitrary?).** Same supported genes, damaging / adaptive
@@ -805,6 +876,40 @@ and age; this is a limitation to state (shared with Ying 2024), not testable wit
     solid: the age trends replicate; the MR sign is outcome-specific. Open: interventions
     (LINCS), genetically predicted scores (phase 3), label per outcome family for gene-level
     work.
+- [x] **Causal clocks (both classes in one clock) against the random null (plan written
+  2026-12-23, before the results; jobs 17023144 (fold 2 refitted with 200 GB: 17023404), 17023405, 17023406; `results/random_gene_null_causal/`).**
+  - Why: in ROSMAP the lenient causal clock (309 genes at fold 0) associates with cognition at
+    the same pathology more than the full clock v6 (diagnosis z 6.4 vs 5.3; MMSE z −7.0 vs −5.9);
+    the strict and FDR-only causal clocks do not (z 4.3 / 5.6). Seen in the data, and the best of
+    three pools, so exploratory until tested. In MSBB and for Braak the full clock is stronger.
+  - Claim tested (does not use the damaging / adaptive direction): genes with MR support carry
+    more phenotype signal than age-trending genes without it, at the same set size. Reading (if
+    it holds): an older expression state in genes whose level matters for the outcomes; adaptive
+    genes mark the damage they respond to, so both classes point the same way as markers.
+  - Test: single causal clock, one-sided (real ≥ random), combined over cohorts as in
+    `05_combined_test.R`: cognition given pathology (ROSMAP diagnosis + MSBB CDR) and Braak at
+    the same age (3 cohorts). Targets `targets_causal.tsv`: pooled lenient, strict, FDR-only
+    (weighted, τ 0 and 0.3); 400 random pairs each (the causal clock of a replicate = its two
+    random lists together).
+  - Decision: the lenient pool was picked after seeing three pools, so one-sided p < 0.05 / 6
+    = 0.008 (3 pools × 2 tests) on a combined test; anything else is suggestive at most. ROSMAP
+    alone is reported but is where the observation came from.
+  - **Result (2026-12-23, 400 replicates, none failed): negative.** Causal clock against random
+    sets of the same size, one-sided p: cognition lenient 0.15 (z 1.06), strict 0.65, FDR-only
+    0.51–0.53; Braak lenient 0.22 (z 0.81), strict 0.88, FDR-only 0.44–0.46. None near 0.008.
+    Random age-trending sets of the same size associate with cognition and Braak about as much
+    (lenient: real 0.42 vs null mean 0.35 log odds per SD). `null_combined_summary.txt`.
+- [ ] **TBI (Allen Aging, Dementia and TBI study) as a third cohort for cognition at the same
+  pathology (user, 2026-12-24).** 51 individuals / 186 samples already in the merged data, with
+  Braak but no dementia status. Public donor table downloaded to
+  `data/metadata/TBI/DonorInformation.csv`; `scripts/parse_counts/parse_counts.R` now adds
+  `dementia` (21 demented / 30 not), DSM-IV and NINCDS-ADRDA diagnoses, NIA-Reagan,
+  `cerad_score`, `ever_tbi_w_loc`, `education_years`, and fills `CERAD` for TBI from the plaque
+  score (approximation). Block tested on the existing metadata files (other cohorts unchanged);
+  **the merged metadata has not been regenerated yet.** Not an outside replication (the samples
+  are in the age-trend calls and the clock). Found on the way: none of the 51 donors had a TBI
+  (`ever_tbi_w_loc` = N for all), but `diagnosis` says "traumatic brain injury" for the 43
+  non-controls (`parse_counts.R`: everything that is not `Control`); not changed.
 - [ ] **Case vs control in tissue: descriptive only** (per stratum), not a validation of the classes.
 - [ ] **Gene sets without AD / PD / LBD outcomes** for every test against those diseases (circularity).
 - [ ] **Genetically predicted damaging / adaptive scores** (phase 3): the cleanest test, same

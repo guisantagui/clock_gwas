@@ -124,8 +124,8 @@ res <- mclapply(seq_len(nrow(jobs)), function(i) {
                 g <- gl[[cl]]
                 fp <- fit_predict(g$gene, if (wt) ying_penalty(g$score, tau))
                 if (is.null(fp)) next
-                d <- file.path(a$out, tn, sprintf("b%d", b), if (wt) sprintf("tau%s", tau), paste(pool, cl, sep = "_"),
-                               sprintf("rep%d", r), sprintf("fold%d", k))
+                d <- do.call(file.path, as.list(c(a$out, tn, sprintf("b%d", b), if (wt) sprintf("tau%s", tau), paste(pool, cl, sep = "_"),
+                                                  sprintf("rep%d", r), sprintf("fold%d", k))))   # no tau level for unweighted targets
                 dir.create(d, recursive = TRUE, showWarnings = FALSE)
                 pr <- copy(tpl); pr[, predicted_age := fp$pred]
                 fwrite(pr, file.path(d, "predictions.csv"))

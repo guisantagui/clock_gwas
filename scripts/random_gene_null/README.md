@@ -29,6 +29,15 @@ TARGETS=scripts/random_gene_null/targets_weighted.tsv CLEAN=1 NTASK=80 \
     bash scripts/random_gene_null/run_random_null.sh
 ```
 
+Causal clocks (both classes in one clock) of the three pooled sets, against random sets of the
+same size (plan in `STATUS.md`, 2026-12-23):
+
+```bash
+OUT=results/random_gene_null_causal N=400 TAUS=0,0.3 CLASSES=damaging,adaptive,causal \
+TARGETS=scripts/random_gene_null/targets_causal.tsv CLEAN=1 NTASK=80 \
+    bash scripts/random_gene_null/run_random_null.sh
+```
+
 Other options: `TAUS` (τ grid, default `0,0.1,0.3,0.5,1,2`), `CLASSES` (clocks per replicate),
 `NTASK` (array tasks of step 3), `CLEAN=1` (delete a replicate's predictions and gaps once its
 phenotype tables exist).
@@ -44,6 +53,10 @@ phenotype tables exist).
 Targets (name, test-clock root, pool, optional `weighted`):
 - `targets.tsv`: the strict sets of the pooled classification and of the three outcome families
   (`scripts/family_clocks/`); penalty factors 1.
+- `targets_causal.tsv`: the pooled strict, lenient and FDR-only (`ying`, weighted) sets, for the
+  test of the causal clock. When the `causal` class is fitted, 04 and 05 report it next to the
+  damaging and adaptive clocks; the summaries also give the full clock v6 in the same model
+  (`full_clock`, a reference value: the full clock is the same in every replicate).
 - `targets_weighted.tsv`: the Ying-weighted (`ying` pool) sets of the cognition family and of the
   merged brain structure + cognition family (`braincog` in `scripts/family_clocks/families.tsv`;
   its feature sets were built with `06a_feature_sets.R --include_outcomes` and `06d`, without

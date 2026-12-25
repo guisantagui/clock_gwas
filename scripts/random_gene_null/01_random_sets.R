@@ -13,6 +13,8 @@
 #                (instrumented; cerebellum eQTL sets and non-classification    #
 #                outcomes left out) and without any FDR < 0.05 pair: age-      #
 #                trending genes without MR support;                            #
+#                (--bg_min_fdr 0.3 keeps only genes whose smallest FDR over    #
+#                all pairs is >= 0.3: further from any MR signal);             #
 #   random pair  the real sets are a fixed gene list (genes with MR evidence)  #
 #                intersected with each fold's up / down calls. Replicate b     #
 #                draws a pseudo-damaging and a disjoint pseudo-adaptive gene   #
@@ -43,6 +45,7 @@ p <- add_argument(p, "--mr", help = "MR main results (05d).", default = "results
 p <- add_argument(p, "--exclude_outcomes", help = "Outcomes not used for the classification (as in 06a).",
                   default = "als,stroke_any,stroke_is,stroke_svs,ieaa,eeaa,brainage_gm,brainage_wm")
 p <- add_argument(p, "--exclude_exposures", help = "Regex of exposures not used.", default = "cerebell")
+p <- add_argument(p, "--bg_min_fdr", help = "Background: genes whose smallest FDR over all pairs is at least this (0.05 = no FDR < 0.05 pair; larger = further from any MR signal).", default = 0.05)
 p <- add_argument(p, "--n", help = "Random replicates per target.", default = 200L)
 p <- add_argument(p, "--rep", help = "Clock repeat.", default = 1L)
 p <- add_argument(p, "--folds", help = "Comma-separated CV folds.", default = "1,2,3,4,5")
@@ -55,8 +58,8 @@ tg <- fread(a$targets)
 
 mr <- fread(a$mr, select = c("outcome", "exposure", "gene", "fdr"))
 mr <- mr[!outcome %in% strsplit(a$exclude_outcomes, ",")[[1]] & !grepl(a$exclude_exposures, exposure) & !is.na(fdr)]
-bg_all <- mr[, .(any_hit = any(fdr < 0.05)), by = gene][any_hit == FALSE, gene]
-message(sprintf("instrumented genes: %d; without any FDR < 0.05 pair (background): %d", uniqueN(mr$gene), length(bg_all)))
+bg_all <- mr[, .(min_fdr = min(fdr)), by = gene][min_fdr >= a$bg_min_fdr, gene]
+message(sprintf("instrumented genes: %d; smallest FDR >= %s (background): %d", uniqueN(mr$gene), a$bg_min_fdr, length(bg_all)))
 calls <- fread(a$calls, select = c("gene", "rep", "fold", "call_final"))[rep == a$rep & fold %in% folds & call_final %in% c("up", "down")]
 
 # Per gene: in how many folds it is called up / down, and its direction (the direction of the first such fold).

@@ -1,0 +1,11 @@
+name	coefficients
+full_v6	results/clock_cv_v6/rep1/fold0/coefficients.csv
+strict_damaging	results/mr/full/clock_test_v6/strict_damaging/rep1/fold0/coefficients.csv
+strict_adaptive	results/mr/full/clock_test_v6/strict_adaptive/rep1/fold0/coefficients.csv
+strict_causal	results/mr/full/clock_test_v6/strict_causal/rep1/fold0/coefficients.csv
+lenient_damaging	results/mr/full/clock_test_v6/lenient_damaging/rep1/fold0/coefficients.csv
+lenient_adaptive	results/mr/full/clock_test_v6/lenient_adaptive/rep1/fold0/coefficients.csv
+lenient_causal	results/mr/full/clock_test_v6/lenient_causal/rep1/fold0/coefficients.csv
+ying_damaging	results/mr/full/clock_test_v6/ying_damaging/rep1/fold0/coefficients.csv
+ying_adaptive	results/mr/full/clock_test_v6/ying_adaptive/rep1/fold0/coefficients.csv
+ying_causal	results/mr/full/clock_test_v6/ying_causal/rep1/fold0/coefficients.csv

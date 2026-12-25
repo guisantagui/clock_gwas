@@ -1,0 +1,16 @@
+class	role	expected	moa	target	exclude_moa	compounds
+igf_pi3k_akt_mtor	primary	down	^(MTOR|PI3K|Akt|IGF-1) inhibitor$			
+hdac	primary	down	^HDAC inhibitor$			
+pparg	primary	down	^PPAR receptor agonist$	PPARG		
+geroprotector_list	primary	down	^(SIRT activator|BCL inhibitor|Sulfonylurea|Insulin secretagogue|Glucosidase inhibitor|Insulin sensitizer)$		^PPAR receptor agonist$	dasatinib,quercetin,metformin,phenformin
+glucocorticoid	primary	up	^Glucocorticoid receptor agonist$			
+mtor	sub	down	^MTOR inhibitor$			
+pi3k_akt	sub	down	^(PI3K|Akt|IGF-1) inhibitor$		^MTOR inhibitor$	
+ppar_other	sub	none	^PPAR receptor agonist$		PPARG_TARGET	
+senolytic	sub	down	^BCL inhibitor$			dasatinib,quercetin
+glucose_lowering	sub	down	^(Sulfonylurea|Insulin secretagogue|Glucosidase inhibitor|Insulin sensitizer)$		^PPAR receptor agonist$	metformin,phenformin
+statin	secondary	down	^HMGCR inhibitor$			
+cox	secondary	down	^Cyclooxygenase inhibitor$			
+serotonin_antagonist	negative_control	none	^Serotonin receptor antagonist$			
+histamine_antagonist	negative_control	none	^Histamine receptor antagonist$			
+adrenergic_antagonist	negative_control	none	^Adrenergic receptor antagonist$			

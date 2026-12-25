@@ -10,7 +10,10 @@
 #               CDR; adjusted for Braak + CERAD) and Braak stage at the same   #
 #               age in non-controls (ROSMAP, MSBB, Mayo); estimates on the     #
 #               log-odds scale (MMSE: points) per SD of gap, for the damaging  #
-#               clock, the adaptive clock and their difference (joint model).  #
+#               clock, the adaptive clock, the causal clock (both classes in   #
+#               one clock, when fitted) and the damaging - adaptive difference #
+#               (joint model). full_clock: the full clock v6 in the same model #
+#               (reference; it is the same in every replicate).                #
 # Empirical p values: p_upper = share of random replicates with a statistic    #
 # >= the real one (with the +1 correction); p_two = 2 x min(upper, lower),     #
 # capped at 1. z = (real - null mean) / null SD.                               #
@@ -31,7 +34,7 @@ options(width = 250)
 tg <- fread(a$targets)
 
 # phenotype statistics of every replicate folder (<target>/b<b> or <target>/b<b>/tau<tau>)
-rows <- list()
+rows <- list(); fullref <- list()
 for (t in tg$target) {
         ds <- unique(dirname(c(Sys.glob(file.path(a$out, t, "b*", "phenotypes")), Sys.glob(file.path(a$out, t, "b*", "tau*", "phenotypes")))))
         for (d in ds) {
@@ -44,17 +47,19 @@ for (t in tg$target) {
                 y <- fread(r2)[subset == "non-controls"]
                 y[, analysis := paste0(cohort, ": Braak stage at the same age (non-controls)")]
                 z <- rbind(x[, .(analysis, model, term, n, estimate)], y[, .(analysis, model, term, n, estimate)])
-                z <- z[(model == "single" & term %in% c("damaging", "adaptive")) | (model == "joint" & term == "damaging - adaptive")]
+                if (b == 0) fullref[[length(fullref) + 1]] <- cbind(target = t, tau = tau, z[model == "single" & term == "full", .(analysis, full_clock = estimate)])
+                z <- z[(model == "single" & term %in% c("damaging", "adaptive", "causal")) | (model == "joint" & term == "damaging - adaptive")]
                 rows[[length(rows) + 1]] <- cbind(target = t, b = b, tau = tau, z)
         }
 }
 rows <- rbindlist(rows)
+fullref <- unique(rbindlist(fullref))     # full clock v6 in the same models (a constant: same clock in every replicate)
 if (!nrow(rows)) stop("No phenotype results under ", a$out)
 
 # accuracy from the fit tables (pooled over the CV folds)
 fits <- rbindlist(lapply(Sys.glob(file.path(a$out, "fits_fold*.tsv")), fread), fill = TRUE)
 if (!"tau" %in% names(fits)) fits[, tau := NA_real_]
-accs <- if ("sae_ctl" %in% names(fits)) fits[class %in% c("damaging", "adaptive"), .(mae = sum(sae_ctl) / sum(n_ctl), n_genes = mean(n_genes)),
+accs <- if ("sae_ctl" %in% names(fits)) fits[class %in% c("damaging", "adaptive", "causal"), .(mae = sum(sae_ctl) / sum(n_ctl), n_genes = mean(n_genes)),
                                              by = .(target, b, tau, class)] else NULL
 rep_tab <- rows
 if (!is.null(accs)) rep_tab <- merge(rows, dcast(accs, target + b + tau ~ class, value.var = "mae")[, .(target, b, tau, mae_damaging = damaging, mae_adaptive = adaptive)],
@@ -68,6 +73,7 @@ emp <- function(real, null) {
              null_hi = quantile(null, 0.975), z = (real - mean(null)) / sd(null), p_upper = pu, p_two = min(1, 2 * min(pu, pl)))
 }
 ph <- rows[, { r <- estimate[b == 0]; if (length(r) == 1 && sum(b > 0) > 1) emp(r, estimate[b > 0]) }, by = .(target, tau, analysis, model, term)]
+if (nrow(fullref)) ph <- merge(ph, fullref, by = c("target", "tau", "analysis"), all.x = TRUE) else ph[, full_clock := NA_real_]
 fwrite(ph, file.path(a$out, "null_phenotypes.tsv"), sep = "\t")
 ac <- NULL
 if (!is.null(accs)) {
@@ -98,6 +104,6 @@ for (t in tg$target) for (ta in sort(unique(ph[target == t, tau]), na.last = TRU
         cat("\n== Phenotypes ==\n")
         print(as.data.frame(sel(ph)[order(analysis, model != "single", term), .(analysis, term, real = r3(real), null_mean = r3(null_mean),
                                 null_sd = r3(null_sd), null_95 = sprintf("%.3f to %.3f", null_lo, null_hi), z = round(z, 2),
-                                p_upper = signif(p_upper, 2), p_two = signif(p_two, 2))]), row.names = FALSE)
+                                p_upper = signif(p_upper, 2), p_two = signif(p_two, 2), full_clock = r3(full_clock))]), row.names = FALSE)
 }
 sink()

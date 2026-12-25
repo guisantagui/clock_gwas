@@ -13,7 +13,10 @@ lbp_counts_dir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/data/c
 
 metDat1_f <- "/home/users/gsantamaria/projects/clock_gwas/data/metadata/GTEx/phs000424.v11.pht002743.v10.p2.c1.GTEx_Sample_Attributes.GRU.txt.gz"
 
-outDir <- "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/counts_parsed/"
+# Output directory: PARSE_COUNTS_OUT if set (scripts/parse_counts/run_parse_counts.sh
+# writes to a staging directory, compares with the files in use and only then
+# installs them), otherwise the directory the pipeline reads.
+outDir <- Sys.getenv("PARSE_COUNTS_OUT", "/scratch/users/gsantamaria/test_large_files/gwas_clock/results/counts_parsed/")
 
 plotUtils::create_dir_if_not(outDir)
 
@@ -481,6 +484,45 @@ dim(tbi_mdat)
 
 all(colnames(tbi_counts) == tbi_mdat$specimenID)
 
+# Donor information of the Allen Aging, Dementia and TBI study (public; one row
+# per donor, 107 donors; downloaded 2026-12-24 into data/metadata/TBI/ with
+#   curl -L -g -o DonorInformation.csv 'http://aging.brain-map.org/api/v2/data/query.csv?criteria=model::ApiTbiDonorDetail,rma::options[num_rows$eqall]'
+# ). tbi_mdat.csv (parsed in the brain clock project) only kept Braak from it.
+# Columns added to the merged sample and individual metadata (NA for the other
+# substudies; see add_tbi_donor_info below):
+#   dementia                   act_demented ("Dementia" / "No Dementia")
+#   dsm_iv_clinical_diagnosis  clinical diagnosis (DSM-IV)
+#   nincds_arda_diagnosis      NINCDS-ADRDA diagnosis
+#   nia_reagan                 NIA-Reagan score (0-3)
+#   cerad_score                CERAD neuritic plaque score (0 none - 3 frequent)
+#   ever_tbi_w_loc             TBI with loss of consciousness (Y / N)
+#   education_years
+# and CERAD is filled for the TBI donors from cerad_score with the labels of the
+# other cohorts (0 No AD, 1 Possible AD, 2 Probable AD, 3 Definite AD). This is
+# the plaque score alone: it is not adjusted for age or clinical history as the
+# CERAD diagnosis of ROSMAP / MSBB is.
+tbi_donor_f <- "/home/users/gsantamaria/projects/clock_gwas/data/metadata/TBI/DonorInformation.csv"
+tbi_donor <- read.csv(tbi_donor_f, stringsAsFactors = FALSE)
+tbi_donor_cols <- c(dementia = "act_demented", dsm_iv_clinical_diagnosis = "dsm_iv_clinical_diagnosis",
+                    nincds_arda_diagnosis = "nincds_arda_diagnosis", nia_reagan = "nia_reagan",
+                    cerad_score = "cerad", ever_tbi_w_loc = "ever_tbi_w_loc", education_years = "education_years")
+stopifnot(all(tbi_donor_cols %in% colnames(tbi_donor)),
+          !any(duplicated(tbi_donor$name)),
+          all(tbi_mdat$individualID %in% tbi_donor$name))
+# Braak is in both files: they must agree
+stopifnot(all(tbi_mdat$Braak == tbi_donor$braak[match(tbi_mdat$individualID, tbi_donor$name)]))
+add_tbi_donor_info <- function(mdat){
+        is_tbi <- !is.na(mdat$substudy) & mdat$substudy == "TBI"
+        idx <- match(mdat$individualID, tbi_donor$name)
+        for(cl in names(tbi_donor_cols)){
+                mdat[[cl]] <- NA
+                mdat[[cl]][is_tbi] <- tbi_donor[[tbi_donor_cols[cl]]][idx[is_tbi]]
+        }
+        cerad_labs <- c("No AD", "Possible AD", "Probable AD", "Definite AD")
+        mdat$CERAD[is_tbi] <- cerad_labs[mdat$cerad_score[is_tbi] + 1]
+        return(mdat)
+}
+
 # NABEC
 ################################################################################
 
@@ -673,7 +715,21 @@ bs_mdat <- cbind.data.frame(
 
 tbi_mdat$cohort <- tbi_mdat$TBI
 
-tbi_mdat$diagnosis <- ifelse(tbi_mdat$diagn_4BrainClck == "Control", "control", "traumatic brain injury")
+# Diagnosis of the TBI-study donors. Only donors without a TBI are in the data
+# (checked below), so the label is the clinical one of the donor table, not
+# "traumatic brain injury" as before 2026-12-25: clock controls -> "control";
+# no dementia but not a clock control -> "no dementia"; dementia with DSM-IV
+# Alzheimer's type -> "Alzheimer Disease" (the label of the other cohorts);
+# any other dementia -> "dementia". diagn_4BrainClck (clock controls) is not touched.
+tbi_don_idx <- match(tbi_mdat$individualID, tbi_donor$name)
+stopifnot(all(tbi_donor$ever_tbi_w_loc[tbi_don_idx] == "N"),
+          all(tbi_donor$act_demented[tbi_don_idx][tbi_mdat$diagn_4BrainClck == "Control"] == "No Dementia"))
+tbi_mdat$diagnosis <- ifelse(
+        tbi_mdat$diagn_4BrainClck == "Control", "control",
+        ifelse(tbi_donor$act_demented[tbi_don_idx] == "No Dementia", "no dementia",
+               ifelse(tbi_donor$dsm_iv_clinical_diagnosis[tbi_don_idx] == "Alzheimer's Disease Type",
+                      "Alzheimer Disease", "dementia"))
+)
 tbi_mdat$age_sampling <- tbi_mdat$ageDeath
 tbi_mdat$is_postmortem <- TRUE
 
@@ -811,6 +867,9 @@ samp_mdat_rnaseq$substudy_batch[samp_mdat_rnaseq$substudy == "ROSMAP" & make.nam
 
 write.csv(counts_merged, file = file.path(outDir, "counts_merged.csv"))
 
+# Dementia status, CERAD and the other donor variables of the TBI study
+samp_mdat_rnaseq <- add_tbi_donor_info(samp_mdat_rnaseq)
+
 write.csv(samp_mdat_rnaseq, file = file.path(outDir, "sample_metadata_merged.csv"))
 
 
@@ -870,9 +929,15 @@ ind_mdat_filt[
         ind_mdat_filt$has_RNAseq & (ind_mdat_filt$has_WGS | ind_mdat_filt$has_snpArray),
 ]
 
+ind_mdat_filt <- add_tbi_donor_info(ind_mdat_filt)
+
 write.csv(ind_mdat_filt, file = file.path(outDir, "individual_metadata_merged_rnaseq_filt.csv"))
 
-# Generate a version with only samples not used during training
+# Generate a version with only samples not used during training.
+# used_in_clock_training (the old published clock) is no longer in the individual
+# metadata (2026-12-21), and without it this block would write empty files over
+# the existing *_not_train files, so it only runs when the column is there.
+if ("used_in_clock_training" %in% colnames(ind_mdat_filt)) {
 counts_merged_not_train <- counts_merged[, 
                                          samp_mdat_rnaseq$individualID[match(colnames(counts_merged), make.names(samp_mdat_rnaseq$specimenID))] %in% ind_mdat_filt$individualID[!ind_mdat_filt$used_in_clock_training]
 ]
@@ -890,3 +955,4 @@ samp_mdat_rnaseq_not_train <- samp_mdat_rnaseq[
 write.csv(counts_merged_not_train, file = file.path(outDir, "counts_merged_not_train.csv"))
 
 write.csv(samp_mdat_rnaseq_not_train, file = file.path(outDir, "sample_metadata_merged_not_train.csv"))
+}

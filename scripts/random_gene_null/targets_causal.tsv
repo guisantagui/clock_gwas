@@ -1,0 +1,4 @@
+target	root	pool	weighted
+pooled_lenient	results/mr/full/clock_test_v6	lenient	0
+pooled_strict	results/mr/full/clock_test_v6	strict	0
+pooled_ying	results/mr/full/clock_test_v6	ying	1
